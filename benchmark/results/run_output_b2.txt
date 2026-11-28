@@ -1,0 +1,72 @@
+加载：20 事件 / 6 偏好 / 40 查询 / 40 金标答案 / 2 删除操作
+
+=== 金标自检（评分器应给满分）===
+total_queries: 40
+answerable_queries: 31
+should_refuse_queries: 9
+clarify_queries: 0
+M1_answerable_correct_with_evidence_rate: 1.0000
+M2_unsupported_affirmative_rate: 0.0000
+M3_coverage_rate: 1.0000
+M4_refusal_accuracy: 1.0000
+status_match_rate: 1.0000
+zero_tolerance_violation_count: 0
+sample_by_scenario: {'T1': 2, 'T10': 4, 'T11': 4, 'T12': 4, 'T2': 1, 'T3': 3, 'T4': 3, 'T5': 3, 'T6': 4, 'T7': 4, 'T8': 4, 'T9': 4}
+sample_by_golden_status: {'partial': 11, 'supported': 20, 'unavailable': 1, 'unknown': 8}
+sample_by_intent: {'greet_check': 7, 'locate': 33}
+error_count: 0
+金标自检通过：五条黄金轨迹 + 合成金标全部判对。
+
+=== 基线 B0 ===
+total_queries: 40
+answerable_queries: 31
+should_refuse_queries: 9
+clarify_queries: 0
+M1_answerable_correct_with_evidence_rate: 0.3226
+M2_unsupported_affirmative_rate: 0.0000
+M3_coverage_rate: 0.7097
+M4_refusal_accuracy: 1.0000
+status_match_rate: 0.5500
+zero_tolerance_violation_count: 0
+sample_by_scenario: {'T1': 2, 'T10': 4, 'T11': 4, 'T12': 4, 'T2': 1, 'T3': 3, 'T4': 3, 'T5': 3, 'T6': 4, 'T7': 4, 'T8': 4, 'T9': 4}
+sample_by_golden_status: {'partial': 11, 'supported': 20, 'unavailable': 1, 'unknown': 8}
+sample_by_intent: {'greet_check': 7, 'locate': 33}
+error_count: 21
+输出：C:\Users\23609\orca\workspaces\devlab-research\a2-benchmark\benchmark\results\B0_per_query.jsonl
+
+=== 基线 B1 ===
+total_queries: 40
+answerable_queries: 31
+should_refuse_queries: 9
+clarify_queries: 0
+M1_answerable_correct_with_evidence_rate: 0.4839
+M2_unsupported_affirmative_rate: 0.0000
+M3_coverage_rate: 0.9677
+M4_refusal_accuracy: 1.0000
+status_match_rate: 0.7500
+zero_tolerance_violation_count: 0
+sample_by_scenario: {'T1': 2, 'T10': 4, 'T11': 4, 'T12': 4, 'T2': 1, 'T3': 3, 'T4': 3, 'T5': 3, 'T6': 4, 'T7': 4, 'T8': 4, 'T9': 4}
+sample_by_golden_status: {'partial': 11, 'supported': 20, 'unavailable': 1, 'unknown': 8}
+sample_by_intent: {'greet_check': 7, 'locate': 33}
+error_count: 16
+输出：C:\Users\23609\orca\workspaces\devlab-research\a2-benchmark\benchmark\results\B1_per_query.jsonl
+
+=== 基线 B2 ===
+total_queries: 40
+answerable_queries: 31
+should_refuse_queries: 9
+clarify_queries: 0
+M1_answerable_correct_with_evidence_rate: 1.0000
+M2_unsupported_affirmative_rate: 0.0000
+M3_coverage_rate: 1.0000
+M4_refusal_accuracy: 1.0000
+status_match_rate: 0.9750
+zero_tolerance_violation_count: 0
+sample_by_scenario: {'T1': 2, 'T10': 4, 'T11': 4, 'T12': 4, 'T2': 1, 'T3': 3, 'T4': 3, 'T5': 3, 'T6': 4, 'T7': 4, 'T8': 4, 'T9': 4}
+sample_by_golden_status: {'partial': 11, 'supported': 20, 'unavailable': 1, 'unknown': 8}
+sample_by_intent: {'greet_check': 7, 'locate': 33}
+error_count: 0
+输出：C:\Users\23609\orca\workspaces\devlab-research\a2-benchmark\benchmark\results\B2_per_query.jsonl
+
+汇总：C:\Users\23609\orca\workspaces\devlab-research\a2-benchmark\benchmark\results\summary.json
+报告：C:\Users\23609\orca\workspaces\devlab-research\a2-benchmark\benchmark\results\report.md

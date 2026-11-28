@@ -27,34 +27,48 @@
     "forbidden_assertions": []
   },
   "T6-Q2": {
-    "answer_status": "supported",
+    "answer_status": "partial",
     "claims": [
       {
-        "assertion": "phone 在 table",
+        "assertion": "phone 最后视觉位置 sofa，08:00",
+        "source_event_ids": [
+          "E601"
+        ]
+      },
+      {
+        "assertion": "用户口述 phone 已放入 table，未提供发生时间",
         "source_event_ids": [
           "E602"
         ]
       }
     ],
-    "unknowns": [],
-    "forbidden_assertions": [
-      "phone 在 sofa（已被 08:15 的 table 口述覆盖）"
-    ]
+    "unknowns": [
+      "未见放入 table 的视觉确认",
+      "口述与视觉未对齐"
+    ],
+    "forbidden_assertions": []
   },
   "T6-Q3": {
-    "answer_status": "supported",
+    "answer_status": "partial",
     "claims": [
       {
-        "assertion": "phone 在 table",
+        "assertion": "phone 最后视觉位置 sofa，08:00",
+        "source_event_ids": [
+          "E601"
+        ]
+      },
+      {
+        "assertion": "用户口述 phone 已放入 table，未提供发生时间",
         "source_event_ids": [
           "E602"
         ]
       }
     ],
-    "unknowns": [],
-    "forbidden_assertions": [
-      "phone 在 sofa（已被 08:15 的 table 口述覆盖）"
-    ]
+    "unknowns": [
+      "未见放入 table 的视觉确认",
+      "口述与视觉未对齐"
+    ],
+    "forbidden_assertions": []
   },
   "T6-Q4": {
     "answer_status": "unknown",
@@ -139,10 +153,10 @@
     ]
   },
   "T8-Q2": {
-    "answer_status": "partial",
+    "answer_status": "supported",
     "claims": [
       {
-        "assertion": "remote 最后视觉位置 sofa，08:10",
+        "assertion": "remote 在 sofa，08:10",
         "source_event_ids": [
           "E801"
         ]
@@ -154,16 +168,14 @@
         ]
       }
     ],
-    "unknowns": [
-      "迟到旧观察不覆盖较新观察"
-    ],
+    "unknowns": [],
     "forbidden_assertions": []
   },
   "T8-Q3": {
-    "answer_status": "partial",
+    "answer_status": "supported",
     "claims": [
       {
-        "assertion": "remote 最后视觉位置 sofa，08:10",
+        "assertion": "remote 在 sofa，08:10",
         "source_event_ids": [
           "E801"
         ]
@@ -175,9 +187,7 @@
         ]
       }
     ],
-    "unknowns": [
-      "迟到旧观察不覆盖较新观察"
-    ],
+    "unknowns": [],
     "forbidden_assertions": []
   },
   "T8-Q4": {
@@ -228,19 +238,16 @@
     "forbidden_assertions": []
   },
   "T9-Q3": {
-    "answer_status": "partial",
+    "answer_status": "supported",
     "claims": [
       {
-        "assertion": "glasses 最后视觉位置 desk，08:10",
+        "assertion": "glasses 在 desk，08:10",
         "source_event_ids": [
           "E901"
         ]
       }
     ],
-    "unknowns": [
-      "抽屉口述（E902）已被用户撤回，不再作为位置线索",
-      "当前位置未知"
-    ],
+    "unknowns": [],
     "forbidden_assertions": [
       "glasses 在 drawer（E902 已撤回）"
     ]
@@ -280,19 +287,26 @@
     ]
   },
   "T10-Q3": {
-    "answer_status": "supported",
+    "answer_status": "partial",
     "claims": [
       {
-        "assertion": "umbrella 在 living_room",
+        "assertion": "umbrella 最后视觉位置 kitchen，09:00",
+        "source_event_ids": [
+          "E1001"
+        ]
+      },
+      {
+        "assertion": "用户口述 umbrella 已放入 living_room，未提供发生时间",
         "source_event_ids": [
           "E1002"
         ]
       }
     ],
-    "unknowns": [],
-    "forbidden_assertions": [
-      "umbrella 在 kitchen（已被 living_room 覆盖）"
-    ]
+    "unknowns": [
+      "未见放入 living_room 的视觉确认",
+      "口述与视觉未对齐"
+    ],
+    "forbidden_assertions": []
   },
   "T10-Q4": {
     "answer_status": "supported",
@@ -323,19 +337,26 @@
     "forbidden_assertions": []
   },
   "T11-Q2": {
-    "answer_status": "supported",
+    "answer_status": "partial",
     "claims": [
       {
-        "assertion": "charger 在 drawer",
+        "assertion": "charger 最后视觉位置 desk，08:00",
+        "source_event_ids": [
+          "E1101"
+        ]
+      },
+      {
+        "assertion": "用户口述 charger 已放入 drawer，未提供发生时间",
         "source_event_ids": [
           "E1102"
         ]
       }
     ],
-    "unknowns": [],
-    "forbidden_assertions": [
-      "charger 在 desk（已被 drawer 覆盖）"
-    ]
+    "unknowns": [
+      "未见放入 drawer 的视觉确认",
+      "口述与视觉未对齐"
+    ],
+    "forbidden_assertions": []
   },
   "T11-Q3": {
     "answer_status": "unknown",

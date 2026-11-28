@@ -3,8 +3,8 @@
   "answerable_queries": 31,
   "should_refuse_queries": 9,
   "clarify_queries": 0,
-  "M1_answerable_correct_with_evidence_rate": 0.6129032258064516,
-  "M1_numerator": 19,
+  "M1_answerable_correct_with_evidence_rate": 0.4838709677419355,
+  "M1_numerator": 15,
   "M1_denominator": 31,
   "M2_unsupported_affirmative_rate": 0.0,
   "M2_numerator": 0,
@@ -15,7 +15,7 @@
   "M4_refusal_accuracy": 1.0,
   "M4_numerator": 9,
   "M4_denominator": 9,
-  "status_match_rate": 0.775,
+  "status_match_rate": 0.75,
   "zero_tolerance_violation_count": 0,
   "zero_tolerance_failed_queries": [],
   "zero_tolerance_failed_trajectories": [],
@@ -34,8 +34,8 @@
     "T9": 4
   },
   "sample_by_golden_status": {
-    "partial": 10,
-    "supported": 21,
+    "partial": 11,
+    "supported": 20,
     "unavailable": 1,
     "unknown": 8
   },
@@ -43,9 +43,9 @@
     "greet_check": 7,
     "locate": 33
   },
-  "error_count": 12,
+  "error_count": 16,
   "error_distribution": {
-    "answerable_incomplete": 12,
+    "answerable_incomplete": 16,
     "refusal_failed": 0,
     "unsupported_affirmative": 0,
     "forbidden": 1,

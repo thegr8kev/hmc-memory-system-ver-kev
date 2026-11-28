@@ -78,9 +78,17 @@ U3–U9），仅在跨 scope 隔离用例（T10-Q4）中引用黄金轨迹 H2/U2
    若希望各轨迹严格独立复现，建议契约明确「轨迹按 scenario 独立重放」或把 T5 的
    forget 范围限定为「`recorded_at <= effective_at` 的记录」（当前实现已如此），
    并在金标中说明统一/独立重放的选择。
-2. **A1 引擎接口**：`engine_adapter.py` 假设引擎暴露
-   `reset/ingest_event/ingest_preference/forget/query`。待 Codex 的 `memory_engine/`
-   就绪后，B2 直接包装接入，无需改评分器。
+2. **A1 引擎接口（已接通）**：`engine_adapter.py` 已对齐 `memory_engine.MemoryEngine`
+   实际接口——`ingest(scope, record)` 单方法收 event/preference、`query(scope, request)`、
+   `forget(scope, selector)`、`correct(...)`、无 `reset()`（用 `close()`+重建代替）。
+   跑 B2 需把 A1 worktree 加入 PYTHONPATH：
+
+   ```sh
+   PYTHONPATH=<a1-memory-engine> python -m benchmark.run_benchmark --baselines B0,B1,B2
+   ```
+
+   B2 复跑结果：五条黄金轨迹 12 查询 M1=1.0（全对）；40 题整体 M1/M3/M4=1.0、M2=0、
+   零容忍违规 0、错误 0。
 3. **forbidden 文本匹配**：文本层依赖中英混排对象/位置词表（`scorer.OBJECTS /
    LOCATIONS`），合成数据与黄金数据一致使用英文 token（desk/counter/drawer…）。
    若后续引入中文位置词，需同步扩充词表。

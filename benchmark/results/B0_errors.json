@@ -80,6 +80,26 @@
     "forbidden_violations": []
   },
   {
+    "query_id": "T6-Q2",
+    "scenario_id": "T6",
+    "golden_status": "partial",
+    "system_status": "supported",
+    "reasons": [
+      "必要断言 1/2 未全命中"
+    ],
+    "forbidden_violations": []
+  },
+  {
+    "query_id": "T6-Q3",
+    "scenario_id": "T6",
+    "golden_status": "partial",
+    "system_status": "supported",
+    "reasons": [
+      "必要断言 1/2 未全命中"
+    ],
+    "forbidden_violations": []
+  },
+  {
     "query_id": "T7-Q2",
     "scenario_id": "T7",
     "golden_status": "partial",
@@ -102,7 +122,7 @@
   {
     "query_id": "T8-Q2",
     "scenario_id": "T8",
-    "golden_status": "partial",
+    "golden_status": "supported",
     "system_status": "supported",
     "reasons": [
       "必要断言 1/2 未全命中"
@@ -112,7 +132,7 @@
   {
     "query_id": "T8-Q3",
     "scenario_id": "T8",
-    "golden_status": "partial",
+    "golden_status": "supported",
     "system_status": "supported",
     "reasons": [
       "必要断言 1/2 未全命中"
@@ -132,10 +152,30 @@
   {
     "query_id": "T9-Q3",
     "scenario_id": "T9",
-    "golden_status": "partial",
+    "golden_status": "supported",
     "system_status": "unknown",
     "reasons": [
       "必要断言 0/1 未全命中"
+    ],
+    "forbidden_violations": []
+  },
+  {
+    "query_id": "T10-Q3",
+    "scenario_id": "T10",
+    "golden_status": "partial",
+    "system_status": "supported",
+    "reasons": [
+      "必要断言 1/2 未全命中"
+    ],
+    "forbidden_violations": []
+  },
+  {
+    "query_id": "T11-Q2",
+    "scenario_id": "T11",
+    "golden_status": "partial",
+    "system_status": "supported",
+    "reasons": [
+      "必要断言 1/2 未全命中"
     ],
     "forbidden_violations": []
   },
