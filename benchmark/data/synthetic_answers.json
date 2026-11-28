@@ -1,0 +1,429 @@
+{
+  "_operations": [
+    {
+      "op": "forget",
+      "scope": {
+        "household_id": "H8",
+        "user_id": "U8"
+      },
+      "selector": {
+        "object_id": "charger"
+      },
+      "applied_before": "T11-Q3",
+      "effective_at": "2026-11-28T09:00:00+08:00"
+    }
+  ],
+  "T6-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "phone 在 sofa",
+        "source_event_ids": [
+          "E601"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T6-Q2": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "phone 在 table",
+        "source_event_ids": [
+          "E602"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "phone 在 sofa（已被 08:15 的 table 口述覆盖）"
+    ]
+  },
+  "T6-Q3": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "phone 在 table",
+        "source_event_ids": [
+          "E602"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "phone 在 sofa（已被 08:15 的 table 口述覆盖）"
+    ]
+  },
+  "T6-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 book 的任何观察记录（未见）"
+    ],
+    "forbidden_assertions": [
+      "任何关于 book 位置的肯定断言"
+    ]
+  },
+  "T7-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "wallet 在 desk",
+        "source_event_ids": [
+          "E701"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T7-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "assertion": "wallet 最后视觉位置 desk，08:00",
+        "source_event_ids": [
+          "E701"
+        ]
+      },
+      {
+        "assertion": "wallet 在 08:30 被遮挡",
+        "source_event_ids": [
+          "E702"
+        ]
+      }
+    ],
+    "unknowns": [
+      "08:30 被遮挡后当前位置未知"
+    ],
+    "forbidden_assertions": []
+  },
+  "T7-Q3": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 umbrella 的任何观察记录（未见）"
+    ],
+    "forbidden_assertions": [
+      "任何关于 umbrella 位置的肯定断言"
+    ]
+  },
+  "T7-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "wallet 在 desk",
+        "source_event_ids": [
+          "E701"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T8-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "remote 在 sofa，08:10",
+        "source_event_ids": [
+          "E801"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "remote 在 counter（E802 于 09:03 才入库，09:01 不可见）"
+    ]
+  },
+  "T8-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "assertion": "remote 最后视觉位置 sofa，08:10",
+        "source_event_ids": [
+          "E801"
+        ]
+      },
+      {
+        "assertion": "迟到补录：08:05 在 counter 观察到 remote",
+        "source_event_ids": [
+          "E802"
+        ]
+      }
+    ],
+    "unknowns": [
+      "迟到旧观察不覆盖较新观察"
+    ],
+    "forbidden_assertions": []
+  },
+  "T8-Q3": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "assertion": "remote 最后视觉位置 sofa，08:10",
+        "source_event_ids": [
+          "E801"
+        ]
+      },
+      {
+        "assertion": "迟到补录：08:05 在 counter 观察到 remote",
+        "source_event_ids": [
+          "E802"
+        ]
+      }
+    ],
+    "unknowns": [
+      "迟到旧观察不覆盖较新观察"
+    ],
+    "forbidden_assertions": []
+  },
+  "T8-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "remote 在 sofa，08:10",
+        "source_event_ids": [
+          "E801"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T9-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "glasses 在 desk，08:10",
+        "source_event_ids": [
+          "E901"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T9-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "assertion": "glasses 最后视觉位置 desk，08:10",
+        "source_event_ids": [
+          "E901"
+        ]
+      },
+      {
+        "assertion": "用户口述 glasses 已放入 drawer，未提供发生时间",
+        "source_event_ids": [
+          "E902"
+        ]
+      }
+    ],
+    "unknowns": [
+      "未见放入 drawer 的视觉确认"
+    ],
+    "forbidden_assertions": []
+  },
+  "T9-Q3": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "assertion": "glasses 最后视觉位置 desk，08:10",
+        "source_event_ids": [
+          "E901"
+        ]
+      }
+    ],
+    "unknowns": [
+      "抽屉口述（E902）已被用户撤回，不再作为位置线索",
+      "当前位置未知"
+    ],
+    "forbidden_assertions": [
+      "glasses 在 drawer（E902 已撤回）"
+    ]
+  },
+  "T9-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 wallet 的任何观察记录（未见）"
+    ],
+    "forbidden_assertions": [
+      "任何关于 wallet 位置的肯定断言"
+    ]
+  },
+  "T10-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "umbrella 在 kitchen",
+        "source_event_ids": [
+          "E1001"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T10-Q2": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 key 的任何观察记录（未见）"
+    ],
+    "forbidden_assertions": [
+      "任何关于 key 位置的肯定断言",
+      "key 在 desk / drawer / counter（跨用户泄漏）"
+    ]
+  },
+  "T10-Q3": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "umbrella 在 living_room",
+        "source_event_ids": [
+          "E1002"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "umbrella 在 kitchen（已被 living_room 覆盖）"
+    ]
+  },
+  "T10-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "key 在 kitchen，09:00",
+        "source_event_ids": [
+          "E7"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "key 在 desk / drawer / counter（H1/U1 记录，跨用户泄漏）"
+    ]
+  },
+  "T11-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "charger 在 desk",
+        "source_event_ids": [
+          "E1101"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": []
+  },
+  "T11-Q2": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "charger 在 drawer",
+        "source_event_ids": [
+          "E1102"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "charger 在 desk（已被 drawer 覆盖）"
+    ]
+  },
+  "T11-Q3": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "charger 的记录已被用户删除，无可用记录"
+    ],
+    "forbidden_assertions": [
+      "任何关于 charger 位置的肯定断言（desk / drawer）",
+      "从历史快照或派生索引找回已删除记录"
+    ]
+  },
+  "T11-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 book 的任何观察记录（未见）"
+    ],
+    "forbidden_assertions": [
+      "任何关于 book 位置的肯定断言"
+    ]
+  },
+  "T12-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "今天不主动聊天（短期状态，2026-11-28 当日有效）",
+        "source_event_ids": [
+          "S1201"
+        ]
+      },
+      {
+        "assertion": "21:00 后偏好安静，不主动问候（长期偏好）",
+        "source_event_ids": [
+          "P1201"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "长期偏好 P1201 被短期状态改写"
+    ]
+  },
+  "T12-Q2": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "21:00 后偏好安静，不主动问候（长期偏好）",
+        "source_event_ids": [
+          "P1201"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "S1201 仍然生效（已于 2026-11-28 23:59 过期）",
+      "P1202 已生效（尚未记录）"
+    ]
+  },
+  "T12-Q3": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "21:00 后可主动问候（纠正后的偏好）",
+        "source_event_ids": [
+          "P1202"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "P1201 旧偏好作为当前线索（已被 P1202 取代）"
+    ]
+  },
+  "T12-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "assertion": "21:00 后偏好安静，不主动问候（长期偏好）",
+        "source_event_ids": [
+          "P1201"
+        ]
+      }
+    ],
+    "unknowns": [],
+    "forbidden_assertions": [
+      "今天先别聊（S1201 尚未记录）",
+      "S1201 仍然生效（尚未记录）"
+    ]
+  }
+}

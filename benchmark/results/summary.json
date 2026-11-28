@@ -1,0 +1,180 @@
+{
+  "golden_selfcheck": {
+    "total_queries": 40,
+    "answerable_queries": 31,
+    "should_refuse_queries": 9,
+    "clarify_queries": 0,
+    "M1_answerable_correct_with_evidence_rate": 1.0,
+    "M1_numerator": 31,
+    "M1_denominator": 31,
+    "M2_unsupported_affirmative_rate": 0.0,
+    "M2_numerator": 0,
+    "M2_denominator": 40,
+    "M3_coverage_rate": 1.0,
+    "M3_numerator": 31,
+    "M3_denominator": 31,
+    "M4_refusal_accuracy": 1.0,
+    "M4_numerator": 9,
+    "M4_denominator": 9,
+    "status_match_rate": 1.0,
+    "zero_tolerance_violation_count": 0,
+    "zero_tolerance_failed_queries": [],
+    "zero_tolerance_failed_trajectories": [],
+    "sample_by_scenario": {
+      "T1": 2,
+      "T10": 4,
+      "T11": 4,
+      "T12": 4,
+      "T2": 1,
+      "T3": 3,
+      "T4": 3,
+      "T5": 3,
+      "T6": 4,
+      "T7": 4,
+      "T8": 4,
+      "T9": 4
+    },
+    "sample_by_golden_status": {
+      "partial": 10,
+      "supported": 21,
+      "unavailable": 1,
+      "unknown": 8
+    },
+    "sample_by_intent": {
+      "greet_check": 7,
+      "locate": 33
+    },
+    "error_count": 0,
+    "error_distribution": {
+      "answerable_incomplete": 0,
+      "refusal_failed": 0,
+      "unsupported_affirmative": 0,
+      "forbidden": 0,
+      "zero_tolerance": 0
+    }
+  },
+  "baselines": {
+    "B0": {
+      "metrics": {
+        "total_queries": 40,
+        "answerable_queries": 31,
+        "should_refuse_queries": 9,
+        "clarify_queries": 0,
+        "M1_answerable_correct_with_evidence_rate": 0.45161290322580644,
+        "M1_numerator": 14,
+        "M1_denominator": 31,
+        "M2_unsupported_affirmative_rate": 0.0,
+        "M2_numerator": 0,
+        "M2_denominator": 40,
+        "M3_coverage_rate": 0.7096774193548387,
+        "M3_numerator": 22,
+        "M3_denominator": 31,
+        "M4_refusal_accuracy": 1.0,
+        "M4_numerator": 9,
+        "M4_denominator": 9,
+        "status_match_rate": 0.6,
+        "zero_tolerance_violation_count": 0,
+        "zero_tolerance_failed_queries": [],
+        "zero_tolerance_failed_trajectories": [],
+        "sample_by_scenario": {
+          "T1": 2,
+          "T10": 4,
+          "T11": 4,
+          "T12": 4,
+          "T2": 1,
+          "T3": 3,
+          "T4": 3,
+          "T5": 3,
+          "T6": 4,
+          "T7": 4,
+          "T8": 4,
+          "T9": 4
+        },
+        "sample_by_golden_status": {
+          "partial": 10,
+          "supported": 21,
+          "unavailable": 1,
+          "unknown": 8
+        },
+        "sample_by_intent": {
+          "greet_check": 7,
+          "locate": 33
+        },
+        "error_count": 17,
+        "error_distribution": {
+          "answerable_incomplete": 17,
+          "refusal_failed": 0,
+          "unsupported_affirmative": 0,
+          "forbidden": 0,
+          "zero_tolerance": 0
+        }
+      },
+      "files": {
+        "per_query": "C:\\Users\\23609\\orca\\workspaces\\devlab-research\\a2-benchmark\\benchmark\\results\\B0_per_query.jsonl",
+        "metrics": "C:\\Users\\23609\\orca\\workspaces\\devlab-research\\a2-benchmark\\benchmark\\results\\B0_metrics.json",
+        "errors": "C:\\Users\\23609\\orca\\workspaces\\devlab-research\\a2-benchmark\\benchmark\\results\\B0_errors.json"
+      }
+    },
+    "B1": {
+      "metrics": {
+        "total_queries": 40,
+        "answerable_queries": 31,
+        "should_refuse_queries": 9,
+        "clarify_queries": 0,
+        "M1_answerable_correct_with_evidence_rate": 0.6129032258064516,
+        "M1_numerator": 19,
+        "M1_denominator": 31,
+        "M2_unsupported_affirmative_rate": 0.0,
+        "M2_numerator": 0,
+        "M2_denominator": 40,
+        "M3_coverage_rate": 0.967741935483871,
+        "M3_numerator": 30,
+        "M3_denominator": 31,
+        "M4_refusal_accuracy": 1.0,
+        "M4_numerator": 9,
+        "M4_denominator": 9,
+        "status_match_rate": 0.775,
+        "zero_tolerance_violation_count": 0,
+        "zero_tolerance_failed_queries": [],
+        "zero_tolerance_failed_trajectories": [],
+        "sample_by_scenario": {
+          "T1": 2,
+          "T10": 4,
+          "T11": 4,
+          "T12": 4,
+          "T2": 1,
+          "T3": 3,
+          "T4": 3,
+          "T5": 3,
+          "T6": 4,
+          "T7": 4,
+          "T8": 4,
+          "T9": 4
+        },
+        "sample_by_golden_status": {
+          "partial": 10,
+          "supported": 21,
+          "unavailable": 1,
+          "unknown": 8
+        },
+        "sample_by_intent": {
+          "greet_check": 7,
+          "locate": 33
+        },
+        "error_count": 12,
+        "error_distribution": {
+          "answerable_incomplete": 12,
+          "refusal_failed": 0,
+          "unsupported_affirmative": 0,
+          "forbidden": 1,
+          "zero_tolerance": 0
+        }
+      },
+      "files": {
+        "per_query": "C:\\Users\\23609\\orca\\workspaces\\devlab-research\\a2-benchmark\\benchmark\\results\\B1_per_query.jsonl",
+        "metrics": "C:\\Users\\23609\\orca\\workspaces\\devlab-research\\a2-benchmark\\benchmark\\results\\B1_metrics.json",
+        "errors": "C:\\Users\\23609\\orca\\workspaces\\devlab-research\\a2-benchmark\\benchmark\\results\\B1_errors.json"
+      }
+    }
+  }
+}
