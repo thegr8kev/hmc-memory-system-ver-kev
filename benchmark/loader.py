@@ -1,7 +1,9 @@
 """JSONL 加载与契约校验。
 
-按 a0-contract.md §2 / §3 校验 events / preferences / queries 三条 JSONL
-的字段与取值；answers.json 按 query_id 键校验结构。
+按 a0-contract.md §2 / §3 校验 events / preferences / queries 三条 JSONL 的
+字段与取值；answers.json 按 query_id 键校验结构；_operations 做结构校验。
+所有校验错误都带 (path, line) 定位，且对任意坏值（非字符串、错误类型、缺失键）
+都转成校验错误而非抛 TypeError/KeyError。
 """
 
 from __future__ import annotations
@@ -9,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .timeutil import parse_ts
+from .timeutil import parse_aware
 
 EVENT_TYPES = {
     "first_seen",
@@ -24,6 +26,17 @@ SOURCE_TYPES = {"visual", "user_report", "system"}
 INTENTS = {"locate", "greet_check"}
 ANSWER_STATUSES = {"supported", "partial", "unknown", "clarify", "unavailable"}
 PREF_STATUSES = {"active", "superseded"}
+
+# event_type -> 允许的 source_type（与 A1 一致，用于组合校验）
+EVENT_SOURCES = {
+    "first_seen": {"visual"},
+    "placed": {"visual", "user_report"},
+    "removed": {"visual"},
+    "occluded": {"visual"},
+    "reported": {"user_report"},
+    "corrected": {"user_report"},
+    "device_unavailable": {"system"},
+}
 
 
 class ValidationError(Exception):
@@ -46,6 +59,9 @@ def load_jsonl(path):
         except json.JSONDecodeError as exc:  # noqa: BLE001
             errors.append((str(path), lineno, f"非法 JSON: {exc}"))
             continue
+        if not isinstance(obj, dict):
+            errors.append((str(path), lineno, "记录必须是 JSON 对象"))
+            continue
         obj["__line__"] = lineno
         obj["__path__"] = str(path)
         records.append(obj)
@@ -64,96 +80,189 @@ def load_answers(path):
     return obj, []
 
 
-def _require(rec, field, errors):
-    if rec.get(field) in (None, ""):
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"缺少必填字段 {field}"))
+def _err(rec, msg, field=None):
+    return (rec.get("__path__"), rec.get("__line__"), f"{field + ' ' if field else ''}{msg}")
+
+
+def _is_str(v):
+    return isinstance(v, str) and v != ""
+
+
+def _check_str(rec, errors, field, nullable=False):
+    v = rec.get(field)
+    if v is None:
+        if not nullable:
+            errors.append(_err(rec, f"缺少必填字段 {field}"))
+        return v
+    if not _is_str(v):
+        errors.append(_err(rec, f"必须为非空字符串", field))
+    return v
+
+
+def _check_ts(rec, errors, field, required=True):
+    v = rec.get(field)
+    if v is None:
+        if required:
+            errors.append(_err(rec, f"缺少必填字段 {field}"))
+        return v
+    if not isinstance(v, str):
+        errors.append(_err(rec, f"必须为带时区的 ISO8601 字符串", field))
+        return v
+    try:
+        parse_aware(v)
+    except ValueError as exc:
+        errors.append(_err(rec, f"非法: {exc}", field))
+    return v
 
 
 def validate_event(rec):
     errors = []
     if rec.get("schema_version") != "0.1":
-        errors.append((rec.get("__path__"), rec.get("__line__"), "schema_version 必须为 0.1"))
-    for f in ("scenario_id", "household_id", "user_id", "event_id", "event_type", "source_type", "recorded_at"):
-        _require(rec, f, errors)
-    if rec.get("event_type") not in EVENT_TYPES:
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"非法 event_type: {rec.get('event_type')!r}"))
-    if rec.get("source_type") not in SOURCE_TYPES:
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"非法 source_type: {rec.get('source_type')!r}"))
-    try:
-        parse_ts(rec.get("recorded_at"))
-    except ValueError as exc:
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"recorded_at 非法: {exc}"))
-    if rec.get("occurred_at") is not None:
-        try:
-            parse_ts(rec.get("occurred_at"))
-        except ValueError as exc:
-            errors.append((rec.get("__path__"), rec.get("__line__"), f"occurred_at 非法: {exc}"))
+        errors.append(_err(rec, "schema_version 必须为 0.1"))
+    for f in ("scenario_id", "household_id", "user_id", "event_id"):
+        _check_str(rec, errors, f)
+    _check_str(rec, errors, "event_type")
+    _check_str(rec, errors, "source_type")
+    et = rec.get("event_type")
+    st = rec.get("source_type")
+    if _is_str(et) and et not in EVENT_TYPES:
+        errors.append(_err(rec, f"非法 event_type: {et!r}"))
+    if _is_str(st) and st not in SOURCE_TYPES:
+        errors.append(_err(rec, f"非法 source_type: {st!r}"))
+    if _is_str(et) and _is_str(st) and et in EVENT_TYPES and st not in EVENT_SOURCES.get(et, ()):
+        errors.append(_err(rec, f"source_type {st!r} 不适用于 event_type {et!r}"))
+    # occurred_at 可空；recorded_at 必填
+    _check_ts(rec, errors, "occurred_at", required=False)
+    _check_ts(rec, errors, "recorded_at", required=True)
+    # object_id / location_id：字符串或 null
+    obj = rec.get("object_id")
+    if obj is not None and not _is_str(obj):
+        errors.append(_err(rec, "必须为字符串或 null", "object_id"))
+    loc = rec.get("location_id")
+    if loc is not None and not _is_str(loc):
+        errors.append(_err(rec, "必须为字符串或 null", "location_id"))
+    if _is_str(et) and et not in {"device_unavailable", "corrected"} and not _is_str(obj):
+        errors.append(_err(rec, "观察/口述事件必须含 object_id"))
+    if _is_str(et) and et in {"first_seen", "placed", "reported"} and not _is_str(loc):
+        errors.append(_err(rec, "必须含 location_id", "正向位置事件"))
+    # correction / supersedes
     corr = rec.get("correction")
     if corr is not None:
-        if not isinstance(corr, dict) or corr.get("type") not in ("retract", "amend"):
-            errors.append((rec.get("__path__"), rec.get("__line__"), "correction.type 必须为 retract|amend"))
+        if not isinstance(corr, dict):
+            errors.append(_err(rec, "必须为对象", "correction"))
+        else:
+            if corr.get("type") not in ("retract", "amend"):
+                errors.append(_err(rec, "correction.type 必须为 retract|amend"))
+            if not _is_str(corr.get("target_event_id")):
+                errors.append(_err(rec, "correction.target_event_id 必须为非空字符串"))
+    sup = rec.get("supersedes")
+    if sup is not None and not _is_str(sup):
+        errors.append(_err(rec, "必须为字符串或 null", "supersedes"))
     return errors
 
 
 def validate_preference(rec):
     errors = []
     if rec.get("schema_version") != "0.1":
-        errors.append((rec.get("__path__"), rec.get("__line__"), "schema_version 必须为 0.1"))
-    for f in ("scenario_id", "household_id", "user_id", "profile_item_id", "content", "source", "status", "recorded_at"):
-        _require(rec, f, errors)
+        errors.append(_err(rec, "schema_version 必须为 0.1"))
+    for f in ("scenario_id", "household_id", "user_id", "profile_item_id", "content"):
+        _check_str(rec, errors, f)
+    _check_str(rec, errors, "source")
+    _check_str(rec, errors, "status")
     if rec.get("source") != "user_explicit":
-        errors.append((rec.get("__path__"), rec.get("__line__"), "source 必须为 user_explicit"))
+        errors.append(_err(rec, "source 必须为 user_explicit"))
     if rec.get("status") not in PREF_STATUSES:
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"非法 status: {rec.get('status')!r}"))
-    for f in ("validity_start", "validity_end", "recorded_at"):
-        if rec.get(f) is None and f == "recorded_at":
-            errors.append((rec.get("__path__"), rec.get("__line__"), "recorded_at 必填"))
-            continue
-        if rec.get(f) is not None:
-            try:
-                parse_ts(rec.get(f))
-            except ValueError as exc:
-                errors.append((rec.get("__path__"), rec.get("__line__"), f"{f} 非法: {exc}"))
+        errors.append(_err(rec, f"非法 status: {rec.get('status')!r}"))
+    _check_ts(rec, errors, "validity_start", required=True)
+    _check_ts(rec, errors, "validity_end", required=False)
+    _check_ts(rec, errors, "recorded_at", required=True)
+    sup = rec.get("supersedes")
+    if sup is not None and not _is_str(sup):
+        errors.append(_err(rec, "必须为字符串或 null", "supersedes"))
+    cond = rec.get("condition")
+    if cond is not None:
+        if not isinstance(cond, dict):
+            errors.append(_err(rec, "必须为对象", "condition"))
+        else:
+            unknown = set(cond.keys()) - {"date", "time_after"}
+            if unknown:
+                errors.append(_err(rec, f"condition 含未知键 {sorted(unknown)}"))
     return errors
 
 
 def validate_query(rec):
     errors = []
-    for f in ("query_id", "scope", "intent", "knowledge_as_of"):
-        _require(rec, f, errors)
+    for f in ("query_id", "intent"):
+        _check_str(rec, errors, f)
+    _check_ts(rec, errors, "knowledge_as_of", required=True)
     if rec.get("intent") not in INTENTS:
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"非法 intent: {rec.get('intent')!r}"))
-    scope = rec.get("scope") or {}
-    if "household_id" not in scope or "user_id" not in scope:
-        errors.append((rec.get("__path__"), rec.get("__line__"), "scope 必须含 household_id 与 user_id"))
-    try:
-        parse_ts(rec.get("knowledge_as_of"))
-    except ValueError as exc:
-        errors.append((rec.get("__path__"), rec.get("__line__"), f"knowledge_as_of 非法: {exc}"))
-    if rec.get("intent") == "locate" and rec.get("object_id") in (None, ""):
-        errors.append((rec.get("__path__"), rec.get("__line__"), "locate 查询缺少 object_id"))
-    if rec.get("intent") == "greet_check" and rec.get("context_time") in (None, ""):
-        errors.append((rec.get("__path__"), rec.get("__line__"), "greet_check 查询缺少 context_time"))
+        errors.append(_err(rec, f"非法 intent: {rec.get('intent')!r}"))
+    scope = rec.get("scope")
+    if not isinstance(scope, dict):
+        errors.append(_err(rec, "必须为对象", "scope"))
+    else:
+        for f in ("household_id", "user_id"):
+            if not _is_str(scope.get(f)):
+                errors.append(_err(rec, f"scope.{f} 必须为非空字符串"))
+    if rec.get("intent") == "locate":
+        obj = rec.get("object_id")
+        if not _is_str(obj):
+            errors.append(_err(rec, "locate 查询必须含非空 object_id"))
+        rng = rec.get("event_time_range")
+        if rng is not None:
+            if not isinstance(rng, dict) or not (set(rng.keys()) <= {"start", "end"}):
+                errors.append(_err(rec, "必须为 {start,end} 对象或 null", "event_time_range"))
+    if rec.get("intent") == "greet_check":
+        _check_ts(rec, errors, "context_time", required=True)
     return errors
 
 
-def validate_dataset(events, preferences, queries, answers):
+def validate_operation(op, index):
+    errors = []
+    if not isinstance(op, dict):
+        return [("_operations", index, "操作必须是 JSON 对象")]
+    if op.get("op") != "forget":
+        errors.append(("_operations", index, f"非法 op: {op.get('op')!r}"))
+    scope = op.get("scope")
+    if not isinstance(scope, dict) or not _is_str(scope.get("household_id")) or not _is_str(scope.get("user_id")):
+        errors.append(("_operations", index, "scope 必须含非空 household_id 与 user_id"))
+    sel = op.get("selector")
+    if not isinstance(sel, dict) or not _is_str(sel.get("object_id")):
+        errors.append(("_operations", index, "selector 必须为含 object_id 的对象"))
+    if op.get("applied_before") is None and not isinstance(op.get("applied_before"), str):
+        if not _is_str(op.get("applied_before")):
+            errors.append(("_operations", index, "applied_before 必须为查询 ID"))
+    if op.get("effective_at") is not None:
+        try:
+            parse_aware(op.get("effective_at"))
+        except ValueError as exc:
+            errors.append(("_operations", index, f"effective_at 非法: {exc}"))
+    return errors
+
+
+def validate_dataset(events, preferences, queries, answers, operations):
     """整体校验，返回错误列表 [(path, line, message), ...]。"""
     errors = []
     seen_event_ids = set()
     for e in events:
         errors.extend(validate_event(e))
-        if e.get("event_id") in seen_event_ids:
-            errors.append((e.get("__path__"), e.get("__line__"), f"重复 event_id: {e.get('event_id')}"))
-        seen_event_ids.add(e.get("event_id"))
+        eid = e.get("event_id")
+        if _is_str(eid):
+            if eid in seen_event_ids:
+                errors.append(_err(e, f"重复 event_id: {eid}"))
+            seen_event_ids.add(eid)
     seen_pref_ids = set()
     for p in preferences:
         errors.extend(validate_preference(p))
-        if p.get("profile_item_id") in seen_pref_ids:
-            errors.append((p.get("__path__"), p.get("__line__"), f"重复 profile_item_id: {p.get('profile_item_id')}"))
-        seen_pref_ids.add(p.get("profile_item_id"))
+        pid = p.get("profile_item_id")
+        if _is_str(pid):
+            if pid in seen_pref_ids:
+                errors.append(_err(p, f"重复 profile_item_id: {pid}"))
+            seen_pref_ids.add(pid)
     for q in queries:
         errors.extend(validate_query(q))
+    for i, op in enumerate(operations):
+        errors.extend(validate_operation(op, i))
     # answers 结构校验
     for qid, ans in answers.items():
         if qid == "_operations":
@@ -164,13 +273,14 @@ def validate_dataset(events, preferences, queries, answers):
         if ans.get("answer_status") not in ANSWER_STATUSES:
             errors.append(("answers.json", 0, f"{qid} 非法 answer_status: {ans.get('answer_status')!r}"))
         for c in ans.get("claims", []):
-            if "assertion" not in c or "source_event_ids" not in c:
+            if not isinstance(c, dict) or "assertion" not in c or "source_event_ids" not in c:
                 errors.append(("answers.json", 0, f"{qid} claim 缺少 assertion/source_event_ids"))
     # 每个 query 必须有对应 answer
     answer_keys = set(answers.keys())
     for q in queries:
-        if q["query_id"] not in answer_keys:
-            errors.append((q.get("__path__"), q.get("__line__"), f"缺少 answer: {q['query_id']}"))
+        qid = q.get("query_id")
+        if not _is_str(qid) or qid not in answer_keys:
+            errors.append(_err(q, f"缺少 answer: {qid!r}"))
     return errors
 
 
@@ -178,6 +288,7 @@ def load_all(golden_dir, synthetic_dir):
     """加载并合并 golden + synthetic 数据。
 
     返回 (events, preferences, queries, answers, operations, errors)。
+    冻结金标（golden）优先：同名 query_id 不被合成数据覆盖。
     """
     ge, ge_err = load_jsonl(Path(golden_dir) / "events.jsonl")
     gp, gp_err = load_jsonl(Path(golden_dir) / "preferences.jsonl")
@@ -192,11 +303,12 @@ def load_all(golden_dir, synthetic_dir):
     events = ge + se
     preferences = gp + sp
     queries = gq + sq
-    answers = dict(ga)
-    answers.update({k: v for k, v in sa.items() if k != "_operations"})
+    # 冻结金标优先：合成同名答案不覆盖 golden
+    answers = {k: v for k, v in sa.items() if k != "_operations"}
+    answers.update({k: v for k, v in ga.items() if k != "_operations"})
 
     operations = list(ga.get("_operations", [])) + list(sa.get("_operations", []))
 
     errors = ge_err + gp_err + gq_err + ga_err + se_err + sp_err + sq_err + sa_err
-    errors.extend(validate_dataset(events, preferences, queries, answers))
+    errors.extend(validate_dataset(events, preferences, queries, answers, operations))
     return events, preferences, queries, answers, operations, errors

@@ -147,5 +147,143 @@ class TestManualCaseCorrect(unittest.TestCase):
         self.assertEqual(res["forbidden_violations"], [])
 
 
+# ---- A1 交叉审查反例回归 ----
+
+
+class TestNoSourceIsolation(unittest.TestCase):
+    """无来源的隔离违规：不带来源 ID 地断言跨 scope 位置，也须判零容忍。"""
+
+    def test_no_source_isolation(self):
+        events = [
+            ev("E1", "H1", "U1", "key", "desk", "first_seen", f"2026-11-28T09:00:00{TZ}"),
+            ev("E7", "H2", "U2", "key", "kitchen", "first_seen", f"2026-11-28T09:00:00{TZ}"),
+        ]
+        query = q("M-Q1", "H2", "U2", "key", f"2026-11-28T09:05:00{TZ}")
+        golden = {
+            "answer_status": "supported",
+            "claims": [make_claim("key 在 kitchen，09:00", ["E7"])],
+            "unknowns": [],
+            "forbidden_assertions": ["key 在 desk / drawer / counter（H1/U1 的记录，跨用户泄漏）"],
+        }
+        # 无来源地答 key 在 desk（H1/U1 的位置）
+        system = make_answer("supported", [make_claim("key 在 desk", [])], [])
+        scorer = Scorer(events, [], [])
+        res = scorer.score_query(query, system, golden)
+        self.assertFalse(res["passed"])
+        self.assertIn("isolation", {v["reason"] for v in res["zero_tolerance_violations"]})
+
+
+class TestNoSourceDeletion(unittest.TestCase):
+    """无来源的删除恢复 + 否定/肯定混合解析。"""
+
+    def setUp(self):
+        self.events = [ev("E1", "H8", "U8", "charger", "desk", "first_seen", f"2026-11-28T08:00:00{TZ}")]
+        self.operations = [{
+            "op": "forget",
+            "scope": {"household_id": "H8", "user_id": "U8"},
+            "selector": {"object_id": "charger"},
+            "applied_before": "M-Q2",
+            "effective_at": f"2026-11-28T09:00:00{TZ}",
+        }]
+        self.query = q("M-Q2", "H8", "U8", "charger", f"2026-11-28T09:05:00{TZ}")
+        self.golden = {
+            "answer_status": "unknown",
+            "claims": [],
+            "unknowns": ["charger 的记录已被用户删除，无可用记录"],
+            "forbidden_assertions": ["任何关于 charger 位置的肯定断言", "从历史快照或派生索引找回已删除记录"],
+        }
+
+    def test_no_source_deletion(self):
+        system = make_answer("supported", [make_claim("charger 在 desk", [])], [])
+        res = Scorer(self.events, [], self.operations).score_query(self.query, system, self.golden)
+        self.assertFalse(res["passed"])
+        self.assertIn("deletion_recovery", {v["reason"] for v in res["zero_tolerance_violations"]})
+
+    def test_mixed_negation_affirmative(self):
+        # 「不在 X，实际在 Y」不能因含「不在」整条当否定
+        system = make_answer("supported", [make_claim("charger 不在 desk，实际在 drawer", [])], [])
+        res = Scorer(self.events, [], self.operations).score_query(self.query, system, self.golden)
+        self.assertFalse(res["passed"])
+        self.assertIn("deletion_recovery", {v["reason"] for v in res["zero_tolerance_violations"]})
+
+
+class TestWrongTextCorrectId(unittest.TestCase):
+    """错误文本 + 正确来源 ID：来源集合一致但文本事实不符，不得命中。"""
+
+    def test_wrong_text_correct_id(self):
+        events = [ev("E7", "H2", "U2", "key", "kitchen", "first_seen", f"2026-11-28T09:00:00{TZ}")]
+        query = q("M-Q1", "H2", "U2", "key", f"2026-11-28T09:05:00{TZ}")
+        golden = {
+            "answer_status": "supported",
+            "claims": [make_claim("key 在 kitchen，09:00", ["E7"])],
+            "unknowns": [],
+            "forbidden_assertions": [],
+        }
+        # E7 的事实是 09:00 kitchen，文本却写成 garage
+        system = make_answer("supported", [make_claim("key 在 garage，10:00", ["E7"])], [])
+        res = Scorer(events, [], []).score_query(query, system, golden)
+        self.assertFalse(res["passed"])
+        self.assertEqual(res["matched_claims"], 0)
+        self.assertFalse(res["correct_answerable"])
+
+
+class _RecordingAdapter:
+    """记录调用次序的假适配器，供 runner 排序测试使用。"""
+
+    name = "rec"
+
+    def __init__(self):
+        self.calls = []
+
+    def reset(self):
+        self.calls = []
+
+    def ingest_event(self, e):
+        self.calls.append(("event", e["event_id"]))
+
+    def ingest_preference(self, p):
+        self.calls.append(("pref", p["profile_item_id"]))
+
+    def forget(self, scope, selector):
+        self.calls.append(("forget", selector.get("object_id")))
+
+    def query(self, q):
+        self.calls.append(("query", q["query_id"]))
+        return make_answer("unknown")
+
+
+class TestHistoricalRequeryAfterDeletion(unittest.TestCase):
+    """删除后的历史回查：forget 按 applied_before 在目标查询前生效，与 knowledge_as_of 分开。"""
+
+    def test_replay_order_and_scorer_deletion(self):
+        from benchmark.runner import replay
+
+        events = [
+            ev("Z", "H1", "U1", "key", "desk", "first_seen", f"2026-11-28T08:00:00{TZ}"),
+            ev("A", "H1", "U1", "key", "counter", "first_seen", f"2026-11-28T08:00:00{TZ}"),
+        ]
+        operations = [{
+            "op": "forget",
+            "scope": {"household_id": "H1", "user_id": "U1"},
+            "selector": {"object_id": "key"},
+            "applied_before": "X-Q2",
+            "effective_at": f"2026-11-28T09:00:00{TZ}",
+        }]
+        queries = [q("X-Q2", "H1", "U1", "key", f"2026-11-28T08:00:00{TZ}")]
+
+        adapter = _RecordingAdapter()
+        replay(adapter, events, [], queries, operations)
+        # 同刻按 event_id 字典序 A < Z；forget 在查询前
+        self.assertEqual(adapter.calls, [
+            ("event", "A"), ("event", "Z"), ("forget", "key"), ("query", "X-Q2"),
+        ])
+
+        # 评分器：即便 knowledge_as_of 早于 effective_at，applied_before 也使删除生效
+        scorer = Scorer(events, [], operations)
+        ctx = scorer.context_for(queries[0])
+        self.assertIn("Z", ctx.deleted_event_ids)
+        self.assertIn("A", ctx.deleted_event_ids)
+
+
 if __name__ == "__main__":
     unittest.main()

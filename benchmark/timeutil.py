@@ -38,3 +38,13 @@ def to_utc(dt):
 def utc(value):
     """parse + 转 UTC 的便捷封装。"""
     return to_utc(parse_ts(value))
+
+
+def parse_aware(value):
+    """parse_ts 并要求带时区偏移（naive 时间视为非法）。"""
+    if value is None:
+        return None
+    dt = parse_ts(value)
+    if dt.tzinfo is None:
+        raise ValueError("时间戳必须带时区偏移")
+    return dt

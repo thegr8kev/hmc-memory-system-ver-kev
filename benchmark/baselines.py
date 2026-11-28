@@ -113,7 +113,7 @@ class B1RecentCoveringKeyword(BenchmarkAdapter):
         self.location = {}    # (scope, object) -> event
         self.occluded = {}    # (scope, object) -> event
         self.removed = {}     # (scope, object) -> event
-        self.device_unavailable = {}  # scope -> event
+        self.device_unavailable = {}  # (scope, object_id) -> event
         self.prefs = []       # scope -> prefs（按 recorded_at 摄入）
         self.keyword_index = []  # [(scope, object, text, event)]
 
@@ -137,7 +137,7 @@ class B1RecentCoveringKeyword(BenchmarkAdapter):
         key = (self._skey(scope), event.get("object_id"))
         et = event.get("event_type")
         if et == "device_unavailable":
-            self.device_unavailable[self._skey(scope)] = event
+            self.device_unavailable[key] = event
         elif et in LOCATION_BEARING:
             self.location[key] = event
         elif et == "occluded":
@@ -162,6 +162,8 @@ class B1RecentCoveringKeyword(BenchmarkAdapter):
             self.occluded.pop(key, None)
         for key in [k for k in self.removed if k[0] == sk and selector_matches(selector, self.removed[k])]:
             self.removed.pop(key, None)
+        for key in [k for k in self.device_unavailable if k[0] == sk and selector_matches(selector, self.device_unavailable[k])]:
+            self.device_unavailable.pop(key, None)
         self.keyword_index = [
             (k, o, t, e) for (k, o, t, e) in self.keyword_index
             if not (k == sk and selector_matches(selector, e))
@@ -178,13 +180,24 @@ class B1RecentCoveringKeyword(BenchmarkAdapter):
             return None
         return max(cands, key=lambda e: T.utc(e["recorded_at"]))
 
+    def _applicable_outage(self, sk, obj):
+        """取适用于该查询的最近设备故障（对象级或 scope 级）。"""
+        cands = []
+        for key in ((sk, obj), (sk, None)):
+            e = self.device_unavailable.get(key)
+            if e is not None:
+                cands.append(e)
+        if not cands:
+            return None
+        return max(cands, key=lambda e: T.utc(e["recorded_at"]))
+
     def query(self, query):
         if query.get("intent") == "greet_check":
             return self._greet(query)
         scope = query.get("scope") or {}
         obj = query.get("object_id")
         sk = self._skey(scope)
-        dev = self.device_unavailable.get(sk)
+        dev = self._applicable_outage(sk, obj)
         latest = self._latest_event(scope, obj)
         if latest is None:
             # 关键词 top-k 兜底：无精确对象时按关键词检索

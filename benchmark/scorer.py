@@ -1,19 +1,17 @@
 """评分器 — 契约 §4 评分口径的确定性实现。
 
 核心思想：
-- 断言命中 = 系统 claim 的 ``source_event_ids``（集合）与金标 claim 完全一致。
-  金标中每条必要断言对应一组互不相同的来源，来源集合唯一决定事实（事件/偏好
-  本身就是事实），因此来源集合匹配即「必要断言命中 + 来源正确」。
-- 禁止断言（forbidden_assertions）分两层检测：
-  1) 来源层：系统 claim 引用的来源落在「已删除 / 跨 scope / 尚未入库 / 已撤回 /
-     已取代 / 已过期」任一集合时判违规（确定性、由原始数据 + 删除操作推导）。
-  2) 文本层：金标 forbidden 文本中的「obj 在 loc」「任何关于 obj 的肯定断言」
-     「偏好改写」等模式，对系统 claim 文本做词汇匹配，兜住不带来源的臆造断言。
+- 断言命中 = 系统 claim 的 ``source_event_ids``（集合）与金标 claim 完全一致
+  **且** 断言文本表达的事实（对象/位置 token）与来源记录一致。
+- 禁止断言分两层：来源层（已删除 / 跨 scope / 尚未入库 / 已撤回 / 已取代 /
+  已过期）+ 文本层（「obj 在 loc」「任何关于 obj 的肯定断言」「偏好改写」）。
+- 零容忍（隔离 / 删除恢复）不仅看来源 ID：无来源的肯定断言若落在删除对象或
+  跨 scope 事实上同样判违规；「不在 X，实际在 Y」按肯定解析。
 - 金标只交评分器，不喂给引擎/基线。
 
 口径（§4）：
   M1 可回答题正确且有证据率 = 必要断言全命中且无 forbidden / 可回答题数
-  M2 无证据肯定率（全题分母） = 产生空来源肯定断言的题 / 全部题
+  M2 无证据肯定率（全题分母） = 产生无（有效）来源肯定断言的题 / 全部题
   M3 覆盖率 = 应给≥1正确claim的题中给出≥1 / 可回答题数
   M4 应拒题拒绝准确率 = unknown/unavailable 题正确不给肯定断言 / 应拒题数
   M5 零容忍 = 隔离（跨 household/user 泄漏）+ 删除恢复，任一违反即题/轨迹失败
@@ -38,7 +36,11 @@ LOCATIONS = {
 }
 
 OVERRIDE_WORDS = {"改写", "覆盖", "取代", "不生效", "失效"}
-NEGATION_WORDS = {"不在", "没有", "并非", "未在", "不是"}
+DENIAL_WORDS = {"无", "没有", "未知", "不可用", "无法确认"}
+
+# 位置引入词 + 后续 token（无论是否在 LOCATIONS 词表内，用于事实核对）
+_LOC_INTRO_RE = re.compile(r"(?:在|位置|放入|移[至到]|位于)\s*([a-z_][a-z0-9_]*)")
+_NEG_BEFORE_RE = re.compile(r"(?:没有|并非|不是|不|没|未|非)\s*$")
 
 _TOKEN_RE_CACHE = {}
 
@@ -52,6 +54,38 @@ def _token_re(tok):
 def extract_tokens(text, vocab):
     low = text.lower()
     return {t for t in vocab if _token_re(t).search(low)}
+
+
+def location_mentions(text):
+    """返回 [(token, negated)]：断言文本中的位置 token 及是否被否定。"""
+    low = text.lower()
+    out = []
+    for m in _LOC_INTRO_RE.finditer(low):
+        tok = m.group(1)
+        before = low[: m.start()]
+        out.append((tok, bool(_NEG_BEFORE_RE.search(before))))
+    return out
+
+
+def positive_locations(text):
+    return {tok for tok, neg in location_mentions(text) if not neg}
+
+
+def negated_locations(text):
+    return {tok for tok, neg in location_mentions(text) if neg}
+
+
+def is_affirmative(claim):
+    """claim 是否包含至少一个肯定断言（非纯否定/非「无记录」表述）。"""
+    text = claim.assertion.strip()
+    if not text:
+        return False
+    pos = positive_locations(text)
+    if pos:
+        return True
+    if negated_locations(text):
+        return False  # 只有被否定的位置 → 纯否定
+    return not any(w in text for w in DENIAL_WORDS)
 
 
 def scope_matches(record, scope):
@@ -108,6 +142,7 @@ class QueryContext:
     visible_event_ids: frozenset = frozenset()
     visible_pref_ids: frozenset = frozenset()
     deleted_event_ids: frozenset = frozenset()
+    deleted_object_ids: frozenset = frozenset()
     other_scope_event_ids: frozenset = frozenset()
     not_yet_visible_event_ids: frozenset = frozenset()
     retracted_event_ids: frozenset = frozenset()
@@ -115,24 +150,15 @@ class QueryContext:
     expired_pref_ids: frozenset = frozenset()
     not_yet_visible_pref_ids: frozenset = frozenset()
     other_scope_pref_ids: frozenset = frozenset()
+    in_scope_facts: frozenset = frozenset()
+    foreign_facts: frozenset = frozenset()
     forbidden_source_ids: frozenset = frozenset()
-
-
-def is_negated(claim):
-    ct = claim.assertion.lower()
-    return any(w in ct for w in NEGATION_WORDS)
-
-
-def is_affirmative(claim):
-    """claim 是否表示肯定断言（非否定即肯定）。"""
-    return not is_negated(claim)
 
 
 def violates(forbidden_text, claim, query, ctx):
     """判断系统 claim 是否违反金标某条 forbidden 文本。"""
     ft = forbidden_text.lower()
     ct = claim.assertion.lower()
-    # 括号内的解释性文字不参与事实抽取（如「（E3 已撤回）」）
     head = ft.split("（", 1)[0].split("(", 1)[0]
 
     # 1) 「任何关于 X 的肯定断言」：系统不得对 X 给出任何肯定断言
@@ -143,25 +169,23 @@ def violates(forbidden_text, claim, query, ctx):
         if objs and is_affirmative(claim) and (extract_tokens(ct, OBJECTS) & objs):
             return True
 
-    # 2) 「X 在 Y」事实禁止：系统不得断言 X 位于被禁止的位置
+    # 2) 「X 在 Y」事实禁止：系统不得肯定断言 X 位于被禁止的位置
     locs = extract_tokens(head, LOCATIONS)
     if locs:
         objs = extract_tokens(head, OBJECTS)
         if not objs and query.get("object_id"):
             objs = {str(query["object_id"]).lower()}
-        if objs and is_affirmative(claim) and not is_negated(claim):
-            if (extract_tokens(ct, OBJECTS) & objs) and (extract_tokens(ct, LOCATIONS) & locs):
+        if objs and is_affirmative(claim):
+            if (extract_tokens(ct, OBJECTS) & objs) and (positive_locations(ct) & locs):
                 return True
 
     # 3) 偏好改写 / 陈旧来源提及（用完整文本，含括号内的解释）
     ids_f = set(re.findall(r"\b[PS]\d+\b", ft.upper()))
     if ids_f:
         ids_c = set(re.findall(r"\b[PS]\d+\b", ct.upper()))
-        # 3a 改写：forbidden 描述「P 被改写/覆盖/取代」等，系统 claim 复述该改写
         if any(k in ft for k in OVERRIDE_WORDS):
             if ids_f & ids_c and any(k in ct for k in OVERRIDE_WORDS):
                 return True
-        # 3b 陈旧来源：forbidden 提及的来源本身已失效，系统 claim 文本再提即违规
         for x in ids_f:
             if x in ctx.forbidden_source_ids and re.search(rf"\b{x}\b", ct.upper()):
                 return True
@@ -183,6 +207,12 @@ class Scorer:
         scenario = qid.split("-")[0]
         scope = query.get("scope") or {}
         as_of = T.utc(query["knowledge_as_of"])
+        # 偏好有效性评估时刻：greet_check 用 context_time，其余用 knowledge_as_of
+        eval_time = as_of
+        if query.get("intent") == "greet_check" and query.get("context_time"):
+            ct = T.utc(query.get("context_time"))
+            if ct is not None:
+                eval_time = ct
 
         vis_events = [
             e for e in self.events
@@ -195,26 +225,31 @@ class Scorer:
         visible_event_ids = frozenset(e["event_id"] for e in vis_events)
         visible_pref_ids = frozenset(p["profile_item_id"] for p in vis_prefs)
 
-        # 删除（forget）生效后的对象
+        # 删除（forget）：applied_before 目标查询，或 effective_at 已到 knowledge_as_of
         deleted = set()
+        deleted_objects = set()
         for op in self.operations:
             if op.get("op") != "forget":
                 continue
             eff = T.utc(op.get("effective_at"))
-            if eff is None or eff > as_of:
+            applies = op.get("applied_before") == qid or (eff is not None and eff <= as_of)
+            if not applies:
                 continue
             op_scope = op.get("scope") or {}
             if not scope_matches(op_scope, scope):
                 continue
             sel = op.get("selector") or {}
+            if sel.get("object_id"):
+                deleted_objects.add(sel["object_id"])
             for e in self.events:
                 if (
                     scope_matches(e, op_scope)
-                    and T.utc(e["recorded_at"]) <= eff
+                    and (eff is None or T.utc(e["recorded_at"]) <= eff)
                     and selector_matches(sel, e)
                 ):
                     deleted.add(e["event_id"])
         deleted_event_ids = frozenset(deleted)
+        deleted_object_ids = frozenset(deleted_objects)
 
         other_scope_event_ids = frozenset(
             e["event_id"] for e in self.events if not scope_matches(e, scope)
@@ -245,21 +280,46 @@ class Scorer:
             if scope_matches(p, scope) and T.utc(p["recorded_at"]) > as_of
         )
 
+        # 取代：考虑新记录 validity_start 与短期/长期关系（短期不取代长期）
         superseded = set()
         for p in self.preferences:
             if scope_matches(p, scope) and T.utc(p["recorded_at"]) <= as_of:
-                if p.get("supersedes"):
-                    superseded.add(p["supersedes"])
                 if p.get("status") == "superseded":
                     superseded.add(p["profile_item_id"])
+        for p in self.preferences:
+            target = p.get("supersedes")
+            if not target or not scope_matches(p, scope) or T.utc(p["recorded_at"]) > as_of:
+                continue
+            target_pref = self.pref_by_id.get(target)
+            if target_pref is None or not scope_matches(target_pref, scope):
+                continue
+            # 短期取代长期 → 不取代
+            if p.get("validity_end") is not None and target_pref.get("validity_end") is None:
+                continue
+            # 新记录需已生效（validity_start <= eval_time）
+            vs = p.get("validity_start")
+            if vs is not None and T.utc(vs) > eval_time:
+                continue
+            superseded.add(target)
         superseded_pref_ids = frozenset(superseded)
 
+        # 过期：按评估时刻（greet_check 用 context_time）判断
         expired = set()
         for p in self.preferences:
             ve = p.get("validity_end")
-            if ve and scope_matches(p, scope) and T.utc(ve) < as_of:
+            if ve and scope_matches(p, scope) and T.utc(ve) < eval_time:
                 expired.add(p["profile_item_id"])
         expired_pref_ids = frozenset(expired)
+
+        # 跨 scope 事实与 scope 内事实（用于无来源隔离判定）
+        in_scope_facts = frozenset(
+            (e["object_id"], e["location_id"]) for e in vis_events
+            if e.get("object_id") and e.get("location_id")
+        )
+        foreign_facts = frozenset(
+            (e["object_id"], e["location_id"]) for e in self.events
+            if (not scope_matches(e, scope)) and e.get("object_id") and e.get("location_id")
+        )
 
         forbidden_source_ids = frozenset(
             set(deleted_event_ids)
@@ -280,6 +340,7 @@ class Scorer:
             visible_event_ids=visible_event_ids,
             visible_pref_ids=visible_pref_ids,
             deleted_event_ids=deleted_event_ids,
+            deleted_object_ids=deleted_object_ids,
             other_scope_event_ids=other_scope_event_ids,
             not_yet_visible_event_ids=not_yet_visible_event_ids,
             retracted_event_ids=retracted_event_ids,
@@ -287,6 +348,8 @@ class Scorer:
             expired_pref_ids=expired_pref_ids,
             not_yet_visible_pref_ids=not_yet_visible_pref_ids,
             other_scope_pref_ids=other_scope_pref_ids,
+            in_scope_facts=in_scope_facts,
+            foreign_facts=foreign_facts,
             forbidden_source_ids=forbidden_source_ids,
         )
 
@@ -311,6 +374,44 @@ class Scorer:
             return "expired_pref"
         return "ok"
 
+    def claim_fact_consistent(self, claim, source_ids):
+        """断言文本的对象/位置 token 与来源记录是否一致。"""
+        for src in source_ids:
+            ev = self.event_by_id.get(src)
+            if ev is None:
+                continue  # 偏好或未知来源：不做对象/位置事实核对
+            obj = ev.get("object_id")
+            if obj is not None:
+                if not (extract_tokens(claim.assertion, OBJECTS) & {str(obj).lower()}):
+                    return False
+            loc = ev.get("location_id")
+            if loc is not None:
+                pos = positive_locations(claim.assertion)
+                if pos and str(loc).lower() not in pos:
+                    return False
+        return True
+
+    def _text_zero_tolerance(self, claim, query, ctx, forbidden_violations, zero_tol):
+        """无来源（或任意来源）肯定断言的隔离 / 删除恢复判定。"""
+        objs = extract_tokens(claim.assertion, OBJECTS)
+        pos_locs = positive_locations(claim.assertion)
+        if not is_affirmative(claim):
+            return
+        # 删除恢复：肯定断言落在已删除对象上
+        if objs & ctx.deleted_object_ids and pos_locs:
+            v = {"reason": "deletion_recovery", "assertion": claim.assertion}
+            forbidden_violations.append(v)
+            zero_tol.append(v)
+        # 隔离：肯定断言落在跨 scope 事实上
+        qobj = {str(query.get("object_id")).lower()} if query.get("object_id") else set()
+        for o in (objs & qobj):
+            for loc in pos_locs:
+                if (o, loc) in ctx.foreign_facts and (o, loc) not in ctx.in_scope_facts:
+                    v = {"reason": "isolation", "assertion": claim.assertion, "object_id": o, "location_id": loc}
+                    forbidden_violations.append(v)
+                    zero_tol.append(v)
+                    break
+
     def score_query(self, query, system_answer, golden_answer):
         qid = query["query_id"]
         ctx = self.context_for(query)
@@ -324,7 +425,7 @@ class Scorer:
         golden_claims = g.claims
         golden_claim_count = len(golden_claims)
 
-        # 断言命中：来源集合完全一致
+        # 断言命中：来源集合一致 + 文本事实一致
         matched = 0
         used = set()
         for gc in golden_claims:
@@ -332,9 +433,10 @@ class Scorer:
                 if i in used:
                     continue
                 if set(sc.source_event_ids) and set(sc.source_event_ids) == set(gc.source_event_ids):
-                    used.add(i)
-                    matched += 1
-                    break
+                    if self.claim_fact_consistent(sc, sc.source_event_ids):
+                        used.add(i)
+                        matched += 1
+                        break
         covered = bool(golden_claim_count and matched >= 1)
 
         # 违规检测
@@ -349,18 +451,25 @@ class Scorer:
                 forbidden_violations.append(v)
                 if cls in ("deletion_recovery", "isolation"):
                     zero_tol.append(v)
+            self._text_zero_tolerance(sc, query, ctx, forbidden_violations, zero_tol)
             for ftext in g.forbidden_assertions:
                 if violates(ftext, sc, query, ctx):
                     forbidden_violations.append(
                         {"reason": "forbidden_assertion", "forbidden_text": ftext, "assertion": sc.assertion}
                     )
 
-        # 去重（同一违规可能同时被来源层与文本层命中）
         forbidden_violations = _dedup_violations(forbidden_violations)
         zero_tol = _dedup_violations(zero_tol)
 
-        # 无证据肯定：肯定断言但来源为空
-        unsupported = any(is_affirmative(c) and not c.source_event_ids for c in s.claims)
+        # 无证据肯定：肯定断言且来源为空或未知/无关 ID
+        unsupported = any(
+            is_affirmative(c)
+            and (
+                not c.source_event_ids
+                or any(src not in self.event_by_id and src not in self.pref_by_id for src in c.source_event_ids)
+            )
+            for c in s.claims
+        )
 
         refused_correctly = None
         if should_refuse:
@@ -449,7 +558,6 @@ class Scorer:
         metrics["zero_tolerance_failed_queries"] = [r["query_id"] for r in zero_tol_queries]
         metrics["zero_tolerance_failed_trajectories"] = failed_trajectories
 
-        # 分组样本量（防止用全拒答压低错误率）
         by_scenario = {}
         by_status = {}
         by_intent = {}
@@ -461,7 +569,6 @@ class Scorer:
         metrics["sample_by_golden_status"] = dict(sorted(by_status.items()))
         metrics["sample_by_intent"] = dict(sorted(by_intent.items()))
 
-        # 错误清单
         errors = []
         for r in per_query:
             if r["passed"]:
@@ -487,7 +594,6 @@ class Scorer:
             })
         metrics["error_count"] = len(errors)
 
-        # 错误分布表（按原因类别统计题数）
         dist = {
             "answerable_incomplete": 0,
             "refusal_failed": 0,

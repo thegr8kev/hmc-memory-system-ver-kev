@@ -15,27 +15,45 @@ RANK_QUERY = 2
 
 
 def replay(adapter, events, preferences, queries, operations):
-    """按契约 §1 时间语义重放，返回 {query_id: system_answer}。"""
+    """按契约 §1 时间语义重放，返回 {query_id: system_answer}。
+
+    稳定排序：解析后时刻 → 记录 id 字典序 → 入库序。forget 按 effective_at 生效，
+    且通过 applied_before 保证在目标查询之前调用；查询的 knowledge_as_of 只决定其
+    内部截止，不决定其调用次序。
+    """
     adapter.reset()
+    # applied_before -> forget 的 effective_at（查询须不早于它被调用）
+    forget_before = {}
+    for op in operations:
+        if op.get("op") == "forget" and op.get("applied_before"):
+            eff = T.utc(op.get("effective_at"))
+            if eff is not None:
+                prev = forget_before.get(op["applied_before"])
+                forget_before[op["applied_before"]] = eff if prev is None else max(prev, eff)
+
     steps = []
     seq = 0
     for e in events:
-        steps.append((T.utc(e["recorded_at"]), RANK_INGEST, seq, "event", e))
+        steps.append((T.utc(e["recorded_at"]), RANK_INGEST, e.get("event_id") or "", seq, "event", e))
         seq += 1
     for p in preferences:
-        steps.append((T.utc(p["recorded_at"]), RANK_INGEST, seq, "pref", p))
+        steps.append((T.utc(p["recorded_at"]), RANK_INGEST, p.get("profile_item_id") or "", seq, "pref", p))
         seq += 1
     for op in operations:
-        steps.append((T.utc(op.get("effective_at")), RANK_FORGET, seq, "forget", op))
+        steps.append((T.utc(op.get("effective_at")), RANK_FORGET, "", seq, "forget", op))
         seq += 1
     for q in queries:
-        steps.append((T.utc(q["knowledge_as_of"]), RANK_QUERY, seq, "query", q))
+        qtime = T.utc(q["knowledge_as_of"])
+        eff = forget_before.get(q["query_id"])
+        if eff is not None and (qtime is None or eff > qtime):
+            qtime = eff
+        steps.append((qtime, RANK_QUERY, "", seq, "query", q))
         seq += 1
 
-    steps.sort(key=lambda s: (s[0], s[1], s[2]))
+    steps.sort(key=lambda s: (s[0], s[1], s[2], s[3]))
 
     answers = {}
-    for _t, _rank, _seq, kind, payload in steps:
+    for _t, _rank, _rid, _seq, kind, payload in steps:
         if kind == "event":
             adapter.ingest_event(payload)
         elif kind == "pref":
