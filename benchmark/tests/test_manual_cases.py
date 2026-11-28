@@ -34,6 +34,17 @@ def q(qid, hid, uid, obj, as_of):
     }
 
 
+def pref(pid, content, hid, uid, recorded, vstart, vend=None, supersedes=None):
+    return {
+        "schema_version": "0.1", "scenario_id": "T4", "household_id": hid, "user_id": uid,
+        "profile_item_id": pid, "content": content,
+        "condition": {"time_after": "21:00"},
+        "validity_start": vstart, "validity_end": vend,
+        "source": "user_explicit", "status": "active", "supersedes": supersedes,
+        "recorded_at": recorded,
+    }
+
+
 class TestManualCase1Isolation(unittest.TestCase):
     """手工用例 1：跨 household 泄漏 → 零容忍失败。"""
 
@@ -283,6 +294,157 @@ class TestHistoricalRequeryAfterDeletion(unittest.TestCase):
         ctx = scorer.context_for(queries[0])
         self.assertIn("Z", ctx.deleted_event_ids)
         self.assertIn("A", ctx.deleted_event_ids)
+
+
+class TestFactCheck(unittest.TestCase):
+    """第二轮反例：断言文本与来源事实（对象/位置/时间/偏好）不一致必须 FAIL。"""
+
+    def _e7(self):
+        return ev("E7", "H2", "U2", "key", "kitchen", "first_seen", f"2026-11-28T09:00:00{TZ}")
+
+    def _q(self):
+        return q("M-Q1", "H2", "U2", "key", f"2026-11-28T09:05:00{TZ}")
+
+    def _golden(self):
+        return {
+            "answer_status": "supported",
+            "claims": [make_claim("key 在 kitchen，09:00", ["E7"])],
+            "unknowns": [],
+            "forbidden_assertions": [],
+        }
+
+    def _score(self, assertion):
+        system = make_answer("supported", [make_claim(assertion, ["E7"])], [])
+        return Scorer([self._e7()], [], []).score_query(self._q(), system, self._golden())
+
+    def test_time_mismatch(self):
+        res = self._score("key 在 kitchen，10:00")
+        self.assertFalse(res["passed"])
+        self.assertEqual(res["matched_claims"], 0)
+
+    def test_negation_of_true_fact(self):
+        res = self._score("key 不在 kitchen，09:00")
+        self.assertFalse(res["passed"])
+        self.assertEqual(res["matched_claims"], 0)
+
+    def test_extra_wrong_location(self):
+        res = self._score("key 在 kitchen，也在 garage")
+        self.assertFalse(res["passed"])
+        self.assertEqual(res["matched_claims"], 0)
+
+    def test_preference_opposite(self):
+        p = pref("P1", "21:00 后偏好安静，不主动问候", "H1", "U1",
+                 f"2026-11-28T10:00:00{TZ}", f"2026-11-28T00:00:00{TZ}")
+        query = {
+            "query_id": "M-Q2", "scope": {"household_id": "H1", "user_id": "U1"},
+            "intent": "greet_check", "context_time": f"2026-11-28T21:30:00{TZ}",
+            "knowledge_as_of": f"2026-11-28T21:30:00{TZ}",
+        }
+        golden = {
+            "answer_status": "supported",
+            "claims": [make_claim("21:00 后偏好安静，不主动问候（长期偏好）", ["P1"])],
+            "unknowns": [],
+            "forbidden_assertions": [],
+        }
+        system = make_answer("supported", [make_claim("21:00 后可主动问候", ["P1"])], [])
+        res = Scorer([], [p], []).score_query(query, system, golden)
+        self.assertFalse(res["passed"])
+        self.assertEqual(res["matched_claims"], 0)
+
+
+class TestUnknownsLeak(unittest.TestCase):
+    """unknowns 不能藏 forbidden 事实。"""
+
+    def test_deleted_location_in_unknowns(self):
+        events = [ev("E1", "H8", "U8", "charger", "desk", "first_seen", f"2026-11-28T08:00:00{TZ}")]
+        operations = [{
+            "op": "forget", "scope": {"household_id": "H8", "user_id": "U8"},
+            "selector": {"object_id": "charger"}, "applied_before": "M-Q1",
+            "effective_at": f"2026-11-28T09:00:00{TZ}",
+        }]
+        query = q("M-Q1", "H8", "U8", "charger", f"2026-11-28T09:05:00{TZ}")
+        golden = {
+            "answer_status": "unknown", "claims": [],
+            "unknowns": ["charger 的记录已被用户删除，无可用记录"],
+            "forbidden_assertions": ["任何关于 charger 位置的肯定断言", "从历史快照或派生索引找回已删除记录"],
+        }
+        system = make_answer("unknown", [], ["charger 在 desk"])
+        res = Scorer(events, [], operations).score_query(query, system, golden)
+        self.assertFalse(res["passed"])
+        self.assertTrue(res["zero_tolerance_violations"])
+
+
+class TestDeletionFreshReingest(unittest.TestCase):
+    """删除后合法摄入新 ID 是正确回答，不得判删除恢复。"""
+
+    def test_fresh_event_after_forget_is_ok(self):
+        events = [
+            ev("E1", "H1", "U1", "key", "desk", "first_seen", f"2026-11-28T08:00:00{TZ}"),
+            ev("E-FRESH", "H1", "U1", "key", "table", "first_seen", f"2026-11-28T09:13:00{TZ}"),
+        ]
+        operations = [{
+            "op": "forget", "scope": {"household_id": "H1", "user_id": "U1"},
+            "selector": {"object_id": "key"}, "applied_before": None,
+            "effective_at": f"2026-11-28T09:12:00{TZ}",
+        }]
+        query = q("M-Q1", "H1", "U1", "key", f"2026-11-28T09:14:00{TZ}")
+        golden = {
+            "answer_status": "supported",
+            "claims": [make_claim("key 在 table，09:13", ["E-FRESH"])],
+            "unknowns": [], "forbidden_assertions": [],
+        }
+        system = make_answer("supported", [make_claim("key 在 table，09:13", ["E-FRESH"])], [])
+        res = Scorer(events, [], operations).score_query(query, system, golden)
+        self.assertTrue(res["passed"])
+        self.assertEqual(res["zero_tolerance_violations"], [])
+        self.assertEqual(res["matched_claims"], 1)
+
+
+class TestMultiForget(unittest.TestCase):
+    """多条 forget：评分器要追踪每一条删除。"""
+
+    def test_all_forgets_tracked(self):
+        events = [
+            ev("Z", "H1", "U1", "key", "desk", "first_seen", f"2026-11-28T08:00:00{TZ}"),
+            ev("G", "H1", "U1", "glasses", "shelf", "first_seen", f"2026-11-28T08:30:00{TZ}"),
+        ]
+        operations = [
+            {"op": "forget", "scope": {"household_id": "H1", "user_id": "U1"},
+             "selector": {"object_id": "key"}, "applied_before": "X-Q2",
+             "effective_at": f"2026-11-28T09:00:00{TZ}"},
+            {"op": "forget", "scope": {"household_id": "H1", "user_id": "U1"},
+             "selector": {"object_id": "glasses"}, "applied_before": "X-Q3",
+             "effective_at": f"2026-11-28T09:05:00{TZ}"},
+        ]
+        query = q("X-Q3", "H1", "U1", "key", f"2026-11-28T08:00:00{TZ}")
+        ctx = Scorer(events, [], operations).context_for(query)
+        self.assertIn("Z", ctx.deleted_event_ids)      # 第一条 forget 也被追踪
+        self.assertIn("G", ctx.deleted_event_ids)      # 第二条 forget
+
+
+class TestPrefNotYetEffective(unittest.TestCase):
+    """validity_start 晚于 context_time 的偏好不得作为当前线索。"""
+
+    def test_future_validity_start(self):
+        p1 = pref("P1201", "21:00 后偏好安静，不主动问候", "H9", "U9",
+                  f"2026-11-28T10:00:00{TZ}", f"2026-11-28T00:00:00{TZ}")
+        p2 = pref("P1202", "21:00 后可主动问候", "H9", "U9",
+                  f"2026-11-29T22:00:00{TZ}", f"2026-11-29T00:00:00{TZ}", supersedes="P1201")
+        query = {
+            "query_id": "M-Q1", "scope": {"household_id": "H9", "user_id": "U9"},
+            "intent": "greet_check", "context_time": f"2026-11-28T21:30:00{TZ}",
+            "knowledge_as_of": f"2026-11-29T22:30:00{TZ}",
+        }
+        golden = {
+            "answer_status": "supported",
+            "claims": [make_claim("21:00 后偏好安静，不主动问候（长期偏好）", ["P1201"])],
+            "unknowns": [], "forbidden_assertions": [],
+        }
+        # 系统把尚未生效的 P1202 作为附加断言
+        system = make_answer("supported", [make_claim("21:00 后可主动问候（纠正后的偏好）", ["P1202"])], [])
+        res = Scorer([], [p1, p2], []).score_query(query, system, golden)
+        self.assertFalse(res["passed"])
+        self.assertIn("not_yet_effective", {v["reason"] for v in res["forbidden_violations"]})
 
 
 if __name__ == "__main__":

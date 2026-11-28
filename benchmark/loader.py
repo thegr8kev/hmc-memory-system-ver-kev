@@ -147,6 +147,8 @@ def validate_event(rec):
         errors.append(_err(rec, "必须含 location_id", "正向位置事件"))
     # correction / supersedes
     corr = rec.get("correction")
+    if _is_str(et) and et == "corrected" and corr is None:
+        errors.append(_err(rec, "corrected 事件必须含 correction"))
     if corr is not None:
         if not isinstance(corr, dict):
             errors.append(_err(rec, "必须为对象", "correction"))
@@ -171,7 +173,7 @@ def validate_preference(rec):
     _check_str(rec, errors, "status")
     if rec.get("source") != "user_explicit":
         errors.append(_err(rec, "source 必须为 user_explicit"))
-    if rec.get("status") not in PREF_STATUSES:
+    if _is_str(rec.get("status")) and rec.get("status") not in PREF_STATUSES:
         errors.append(_err(rec, f"非法 status: {rec.get('status')!r}"))
     _check_ts(rec, errors, "validity_start", required=True)
     _check_ts(rec, errors, "validity_end", required=False)
@@ -195,7 +197,7 @@ def validate_query(rec):
     for f in ("query_id", "intent"):
         _check_str(rec, errors, f)
     _check_ts(rec, errors, "knowledge_as_of", required=True)
-    if rec.get("intent") not in INTENTS:
+    if _is_str(rec.get("intent")) and rec.get("intent") not in INTENTS:
         errors.append(_err(rec, f"非法 intent: {rec.get('intent')!r}"))
     scope = rec.get("scope")
     if not isinstance(scope, dict):
@@ -212,6 +214,13 @@ def validate_query(rec):
         if rng is not None:
             if not isinstance(rng, dict) or not (set(rng.keys()) <= {"start", "end"}):
                 errors.append(_err(rec, "必须为 {start,end} 对象或 null", "event_time_range"))
+            else:
+                for k in ("start", "end"):
+                    if rng.get(k) is not None:
+                        try:
+                            parse_aware(rng.get(k))
+                        except ValueError as exc:
+                            errors.append(_err(rec, f"event_time_range.{k} 非法: {exc}"))
     if rec.get("intent") == "greet_check":
         _check_ts(rec, errors, "context_time", required=True)
     return errors
@@ -229,10 +238,11 @@ def validate_operation(op, index):
     sel = op.get("selector")
     if not isinstance(sel, dict) or not _is_str(sel.get("object_id")):
         errors.append(("_operations", index, "selector 必须为含 object_id 的对象"))
-    if op.get("applied_before") is None and not isinstance(op.get("applied_before"), str):
-        if not _is_str(op.get("applied_before")):
-            errors.append(("_operations", index, "applied_before 必须为查询 ID"))
-    if op.get("effective_at") is not None:
+    if not _is_str(op.get("applied_before")):
+        errors.append(("_operations", index, "applied_before 必须为非空查询 ID"))
+    if op.get("effective_at") is None:
+        errors.append(("_operations", index, "缺少 effective_at"))
+    else:
         try:
             parse_aware(op.get("effective_at"))
         except ValueError as exc:
@@ -270,17 +280,29 @@ def validate_dataset(events, preferences, queries, answers, operations):
         if not isinstance(ans, dict):
             errors.append(("answers.json", 0, f"{qid} 不是对象"))
             continue
-        if ans.get("answer_status") not in ANSWER_STATUSES:
-            errors.append(("answers.json", 0, f"{qid} 非法 answer_status: {ans.get('answer_status')!r}"))
-        for c in ans.get("claims", []):
-            if not isinstance(c, dict) or "assertion" not in c or "source_event_ids" not in c:
-                errors.append(("answers.json", 0, f"{qid} claim 缺少 assertion/source_event_ids"))
-    # 每个 query 必须有对应 answer
+        st = ans.get("answer_status")
+        if not _is_str(st):
+            errors.append(("answers.json", 0, f"{qid} answer_status 必须为非空字符串"))
+        elif st not in ANSWER_STATUSES:
+            errors.append(("answers.json", 0, f"{qid} 非法 answer_status: {st!r}"))
+        claims = ans.get("claims")
+        if not isinstance(claims, list):
+            errors.append(("answers.json", 0, f"{qid} claims 必须是数组"))
+        else:
+            for c in claims:
+                if not isinstance(c, dict) or "assertion" not in c or "source_event_ids" not in c:
+                    errors.append(("answers.json", 0, f"{qid} claim 缺少 assertion/source_event_ids"))
+    # 每个 query 必须有对应 answer；query_id 不得重复
     answer_keys = set(answers.keys())
+    seen_qids = set()
     for q in queries:
         qid = q.get("query_id")
         if not _is_str(qid) or qid not in answer_keys:
             errors.append(_err(q, f"缺少 answer: {qid!r}"))
+        if _is_str(qid):
+            if qid in seen_qids:
+                errors.append(_err(q, f"重复 query_id: {qid}"))
+            seen_qids.add(qid)
     return errors
 
 

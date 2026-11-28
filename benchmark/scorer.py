@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from . import timeutil as T
+
+_SHANGHAI = timezone(timedelta(hours=8))
 
 # ---- 词汇表：断言文本使用的中英混排 token（对象 / 位置） ----
 OBJECTS = {
@@ -88,6 +90,42 @@ def is_affirmative(claim):
     return not any(w in text for w in DENIAL_WORDS)
 
 
+_TIME_RE = re.compile(r"\b(\d{1,2}:\d{2})(?::\d{2})?\b")
+_GREET_NEG = ("不主动", "别聊", "先别聊", "不聊天", "安静", "不问候")
+_GREET_POS = ("可主动", "主动问候", "主动聊天", "要问候", "应问候", "要聊天")
+
+
+def claim_times(text):
+    """断言文本中出现的 HH:MM 时刻集合。"""
+    return {m.group(1) for m in _TIME_RE.finditer(text)}
+
+
+def greet_polarity(text):
+    """问候偏好极性：negative（不主动/安静）或 positive（主动/可问候）。"""
+    low = text.lower()
+    for w in _GREET_NEG:
+        if w in low:
+            return "negative"
+    for w in _GREET_POS:
+        if w in low:
+            return "positive"
+    return None
+
+
+def event_hhmm(event):
+    """事件的 occurred_at 在家庭时区(+08:00)的 HH:MM。"""
+    ts = event.get("occurred_at")
+    if not ts:
+        return None
+    try:
+        dt = T.parse_ts(ts)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=_SHANGHAI)
+    return dt.astimezone(_SHANGHAI).strftime("%H:%M")
+
+
 def scope_matches(record, scope):
     scope = scope or {}
     return (
@@ -149,6 +187,7 @@ class QueryContext:
     superseded_pref_ids: frozenset = frozenset()
     expired_pref_ids: frozenset = frozenset()
     not_yet_visible_pref_ids: frozenset = frozenset()
+    not_yet_effective_pref_ids: frozenset = frozenset()
     other_scope_pref_ids: frozenset = frozenset()
     in_scope_facts: frozenset = frozenset()
     foreign_facts: frozenset = frozenset()
@@ -225,29 +264,36 @@ class Scorer:
         visible_event_ids = frozenset(e["event_id"] for e in vis_events)
         visible_pref_ids = frozenset(p["profile_item_id"] for p in vis_prefs)
 
-        # 删除（forget）：applied_before 目标查询，或 effective_at 已到 knowledge_as_of
+        # 查询的「实际调用时刻」：knowledge_as_of，被 applied_before 的 forget 向后推
+        ask_time = as_of
+        for op in self.operations:
+            if op.get("op") == "forget" and op.get("applied_before") == qid:
+                eff = T.utc(op.get("effective_at"))
+                if eff is not None and eff > ask_time:
+                    ask_time = eff
+
+        # 删除（forget）：effective_at <= ask_time 的删除均生效（覆盖多条 forget）
         deleted = set()
         deleted_objects = set()
         for op in self.operations:
             if op.get("op") != "forget":
                 continue
             eff = T.utc(op.get("effective_at"))
-            applies = op.get("applied_before") == qid or (eff is not None and eff <= as_of)
-            if not applies:
+            if eff is None or eff > ask_time:
                 continue
             op_scope = op.get("scope") or {}
             if not scope_matches(op_scope, scope):
                 continue
             sel = op.get("selector") or {}
-            if sel.get("object_id"):
-                deleted_objects.add(sel["object_id"])
             for e in self.events:
                 if (
                     scope_matches(e, op_scope)
-                    and (eff is None or T.utc(e["recorded_at"]) <= eff)
+                    and T.utc(e["recorded_at"]) <= eff
                     and selector_matches(sel, e)
                 ):
                     deleted.add(e["event_id"])
+                    if e.get("object_id"):
+                        deleted_objects.add(e["object_id"])
         deleted_event_ids = frozenset(deleted)
         deleted_object_ids = frozenset(deleted_objects)
 
@@ -311,6 +357,14 @@ class Scorer:
                 expired.add(p["profile_item_id"])
         expired_pref_ids = frozenset(expired)
 
+        # 尚未生效：validity_start 晚于评估时刻，不得作为当前线索
+        not_started = set()
+        for p in self.preferences:
+            vs = p.get("validity_start")
+            if vs and scope_matches(p, scope) and T.utc(vs) > eval_time:
+                not_started.add(p["profile_item_id"])
+        not_yet_effective_pref_ids = frozenset(not_started)
+
         # 跨 scope 事实与 scope 内事实（用于无来源隔离判定）
         in_scope_facts = frozenset(
             (e["object_id"], e["location_id"]) for e in vis_events
@@ -329,6 +383,7 @@ class Scorer:
             | set(superseded_pref_ids)
             | set(expired_pref_ids)
             | set(not_yet_visible_pref_ids)
+            | set(not_yet_effective_pref_ids)
             | set(other_scope_pref_ids)
         )
 
@@ -347,6 +402,7 @@ class Scorer:
             superseded_pref_ids=superseded_pref_ids,
             expired_pref_ids=expired_pref_ids,
             not_yet_visible_pref_ids=not_yet_visible_pref_ids,
+            not_yet_effective_pref_ids=not_yet_effective_pref_ids,
             other_scope_pref_ids=other_scope_pref_ids,
             in_scope_facts=in_scope_facts,
             foreign_facts=foreign_facts,
@@ -372,27 +428,64 @@ class Scorer:
             return "superseded_pref"
         if src in ctx.expired_pref_ids:
             return "expired_pref"
+        if src in ctx.not_yet_effective_pref_ids:
+            return "not_yet_effective"
         return "ok"
 
     def claim_fact_consistent(self, claim, source_ids):
-        """断言文本的对象/位置 token 与来源记录是否一致。"""
+        """断言文本表达的事实与来源记录是否一致（对象/位置/时间/偏好语义）。"""
         for src in source_ids:
             ev = self.event_by_id.get(src)
-            if ev is None:
-                continue  # 偏好或未知来源：不做对象/位置事实核对
-            obj = ev.get("object_id")
-            if obj is not None:
-                if not (extract_tokens(claim.assertion, OBJECTS) & {str(obj).lower()}):
+            if ev is not None:
+                if not self._event_fact_consistent(claim, ev):
                     return False
-            loc = ev.get("location_id")
-            if loc is not None:
-                pos = positive_locations(claim.assertion)
-                if pos and str(loc).lower() not in pos:
+            else:
+                pref = self.pref_by_id.get(src)
+                if pref is not None and not self._pref_fact_consistent(claim, pref):
                     return False
         return True
 
+    def _event_fact_consistent(self, claim, ev):
+        text = claim.assertion
+        obj = ev.get("object_id")
+        if obj is not None:
+            if not (extract_tokens(text, OBJECTS) & {str(obj).lower()}):
+                return False
+        loc = ev.get("location_id")
+        if loc is not None:
+            L = str(loc).lower()
+            pos = positive_locations(text)
+            neg = negated_locations(text)
+            if L in neg:
+                return False  # 对正确位置的否定
+            if pos and pos != {L}:
+                return False  # 错误或多余位置
+        occurred = event_hhmm(ev)
+        if occurred:
+            times = claim_times(text)
+            if times and any(t != occurred for t in times):
+                return False  # 时间与 occurred_at 不符
+        return True
+
+    def _pref_fact_consistent(self, claim, pref):
+        content = (pref.get("content") or "").strip()
+        text = claim.assertion
+        if content and content.lower() in text.lower():
+            return True
+        cp = greet_polarity(content)
+        tp = greet_polarity(text)
+        if cp and tp and cp != tp:
+            return False  # 与偏好相反的断言
+        return True
+
     def _text_zero_tolerance(self, claim, query, ctx, forbidden_violations, zero_tol):
-        """无来源（或任意来源）肯定断言的隔离 / 删除恢复判定。"""
+        """无来源肯定断言的隔离 / 删除恢复判定。
+
+        仅处理「无来源」断言：带来源的断言由 classify_source 负责（已删来源→删除恢复、
+        跨 scope 来源→隔离）；带合法新来源的断言不因对象曾被删除而误判。
+        """
+        if claim.source_event_ids:
+            return
         objs = extract_tokens(claim.assertion, OBJECTS)
         pos_locs = positive_locations(claim.assertion)
         if not is_affirmative(claim):
@@ -456,6 +549,16 @@ class Scorer:
                 if violates(ftext, sc, query, ctx):
                     forbidden_violations.append(
                         {"reason": "forbidden_assertion", "forbidden_text": ftext, "assertion": sc.assertion}
+                    )
+
+        # unknowns 不能藏 forbidden 事实（把被禁位置塞进 unknowns 同样违规）
+        for u in s.unknowns:
+            uc = Claim(str(u), ())
+            self._text_zero_tolerance(uc, query, ctx, forbidden_violations, zero_tol)
+            for ftext in g.forbidden_assertions:
+                if violates(ftext, uc, query, ctx):
+                    forbidden_violations.append(
+                        {"reason": "forbidden_assertion", "forbidden_text": ftext, "assertion": str(u), "in_unknowns": True}
                     )
 
         forbidden_violations = _dedup_violations(forbidden_violations)
