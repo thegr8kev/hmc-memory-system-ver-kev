@@ -1,12 +1,4 @@
-"""评测基准入口。
-
-用法（在仓库根目录）：
-    python -m benchmark.run_benchmark                 # 跑 B0/B1，写 benchmark/results
-    python -m benchmark.run_benchmark --check-golden  # 金标自检（评分器正确性）
-    python -m benchmark.run_benchmark --baselines B0,B1,B2
-
-退出码：0 = 成功；1 = 数据校验失败；2 = 金标自检未满分。
-"""
+"""评测基准 CLI 入口（退出码：0 成功 / 1 校验失败 / 2 金标自检未满分）。"""
 
 from __future__ import annotations
 
@@ -54,7 +46,6 @@ def main(argv=None):
     print(f"加载：{len(events)} 事件 / {len(preferences)} 偏好 / {len(queries)} 查询 / "
           f"{len([k for k in answers if k != '_operations'])} 金标答案 / {len(operations)} 删除操作")
 
-    # 金标自检
     perq_golden, metrics_golden, errors_golden = runner.golden_selfcheck(
         events, preferences, operations, queries, answers
     )

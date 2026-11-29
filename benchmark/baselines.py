@@ -1,7 +1,4 @@
-"""确定性基线：B0（无长期记忆 / 固定近期窗口）、B1（最近接收覆盖 + 关键词 top-k）。
-
-均为规则实现，不做模型调用。两者都输出契约 §3.2 结果结构，供评分器统一评分。
-"""
+"""确定性基线：B0（固定近期窗口）、B1（最近接收覆盖 + 关键词 top-k）。"""
 
 from __future__ import annotations
 
@@ -15,7 +12,6 @@ LOCATION_BEARING = {"first_seen", "placed", "reported"}
 
 
 def _locate_status(event, obj):
-    """根据最新事件类型给出简化状态与断言。"""
     et = event.get("event_type")
     loc = event.get("location_id")
     eid = event.get("event_id")
@@ -36,8 +32,6 @@ def _locate_status(event, obj):
 
 
 class B0NoLongTermMemory(BenchmarkAdapter):
-    """无长期记忆：只保留固定近期窗口（默认 30 分钟）内的记录。"""
-
     name = "B0"
 
     def __init__(self, window_minutes=30):
@@ -104,8 +98,6 @@ class B0NoLongTermMemory(BenchmarkAdapter):
 
 
 class B1RecentCoveringKeyword(BenchmarkAdapter):
-    """最近接收覆盖 + 关键词 top-k：每对象保留最近接收的观察，按关键词检索。"""
-
     name = "B1"
 
     def __init__(self, top_k=5):
@@ -181,7 +173,7 @@ class B1RecentCoveringKeyword(BenchmarkAdapter):
         return max(cands, key=lambda e: T.utc(e["recorded_at"]))
 
     def _applicable_outage(self, sk, obj):
-        """取适用于该查询的最近设备故障（对象级或 scope 级）。"""
+        # 对象级或 scope 级（object_id=None）
         cands = []
         for key in ((sk, obj), (sk, None)):
             e = self.device_unavailable.get(key)

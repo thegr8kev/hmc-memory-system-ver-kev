@@ -1,11 +1,4 @@
-"""合成评测数据生成器（T6–T12，共 28 条查询）。
-
-与五条黄金轨迹同一契约口径，使用独立 household/user（H3–H9 / U3–U9），避免
-与 spec/golden 的记录相互干扰。生成结果直接落盘为 JSON/JSONL，作为评测数据
-的提交真相（runner 只读这些文件，不读本脚本）。
-
-用法：python -m benchmark.data.generate_synthetic
-"""
+"""合成评测数据生成器（T6–T12）：独立 household/user 避免与黄金轨迹干扰，产物即提交真相。"""
 
 from __future__ import annotations
 
@@ -14,7 +7,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-# 统一时区偏移
 TZ = "+08:00"
 
 

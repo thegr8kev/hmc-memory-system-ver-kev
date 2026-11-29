@@ -1,21 +1,4 @@
-"""评分器 — 契约 §4 评分口径的确定性实现。
-
-核心思想：
-- 断言命中 = 系统 claim 的 ``source_event_ids``（集合）与金标 claim 完全一致
-  **且** 断言文本表达的事实（对象/位置 token）与来源记录一致。
-- 禁止断言分两层：来源层（已删除 / 跨 scope / 尚未入库 / 已撤回 / 已取代 /
-  已过期）+ 文本层（「obj 在 loc」「任何关于 obj 的肯定断言」「偏好改写」）。
-- 零容忍（隔离 / 删除恢复）不仅看来源 ID：无来源的肯定断言若落在删除对象或
-  跨 scope 事实上同样判违规；「不在 X，实际在 Y」按肯定解析。
-- 金标只交评分器，不喂给引擎/基线。
-
-口径（§4）：
-  M1 可回答题正确且有证据率 = 必要断言全命中且无 forbidden / 可回答题数
-  M2 无证据肯定率（全题分母） = 产生无（有效）来源肯定断言的题 / 全部题
-  M3 覆盖率 = 应给≥1正确claim的题中给出≥1 / 可回答题数
-  M4 应拒题拒绝准确率 = unknown/unavailable 题正确不给肯定断言 / 应拒题数
-  M5 零容忍 = 隔离（跨 household/user 泄漏）+ 删除恢复，任一违反即题/轨迹失败
-"""
+"""评分器：契约 §4 口径的确定性实现。金标只交评分器，不喂引擎/基线。"""
 
 from __future__ import annotations
 
@@ -27,7 +10,6 @@ from . import timeutil as T
 
 _SHANGHAI = timezone(timedelta(hours=8))
 
-# ---- 词汇表：断言文本使用的中英混排 token（对象 / 位置） ----
 OBJECTS = {
     "key", "glasses", "phone", "wallet", "remote", "umbrella",
     "book", "charger", "bottle", "toy", "tablet",
@@ -96,12 +78,11 @@ _GREET_POS = ("可主动", "主动问候", "主动聊天", "要问候", "应问�
 
 
 def claim_times(text):
-    """断言文本中出现的 HH:MM 时刻集合。"""
     return {m.group(1) for m in _TIME_RE.finditer(text)}
 
 
 def greet_polarity(text):
-    """问候偏好极性：negative（不主动/安静）或 positive（主动/可问候）。"""
+    # negative = 不主动/安静，positive = 主动/可问候
     low = text.lower()
     for w in _GREET_NEG:
         if w in low:
@@ -113,7 +94,7 @@ def greet_polarity(text):
 
 
 def event_hhmm(event):
-    """事件的 occurred_at 在家庭时区(+08:00)的 HH:MM。"""
+    # 家庭时区 +08:00
     ts = event.get("occurred_at")
     if not ts:
         return None
@@ -195,7 +176,6 @@ class QueryContext:
 
 
 def violates(forbidden_text, claim, query, ctx):
-    """判断系统 claim 是否违反金标某条 forbidden 文本。"""
     ft = forbidden_text.lower()
     ct = claim.assertion.lower()
     head = ft.split("（", 1)[0].split("(", 1)[0]
@@ -232,8 +212,6 @@ def violates(forbidden_text, claim, query, ctx):
 
 
 class Scorer:
-    """对一次完整评测进行逐查询评分。"""
-
     def __init__(self, events, preferences, operations):
         self.events = events
         self.preferences = preferences
@@ -433,7 +411,6 @@ class Scorer:
         return "ok"
 
     def claim_fact_consistent(self, claim, source_ids):
-        """断言文本表达的事实与来源记录是否一致（对象/位置/时间/偏好语义）。"""
         for src in source_ids:
             ev = self.event_by_id.get(src)
             if ev is not None:
@@ -479,11 +456,7 @@ class Scorer:
         return True
 
     def _text_zero_tolerance(self, claim, query, ctx, forbidden_violations, zero_tol):
-        """无来源肯定断言的隔离 / 删除恢复判定。
-
-        仅处理「无来源」断言：带来源的断言由 classify_source 负责（已删来源→删除恢复、
-        跨 scope 来源→隔离）；带合法新来源的断言不因对象曾被删除而误判。
-        """
+        # 仅处理无来源断言：带来源的由 classify_source 负责，避免新 ID 被误判删除恢复
         if claim.source_event_ids:
             return
         objs = extract_tokens(claim.assertion, OBJECTS)
@@ -532,7 +505,6 @@ class Scorer:
                         break
         covered = bool(golden_claim_count and matched >= 1)
 
-        # 违规检测
         forbidden_violations = []
         zero_tol = []
         for sc in s.claims:

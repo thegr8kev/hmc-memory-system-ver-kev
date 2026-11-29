@@ -1,10 +1,4 @@
-"""JSONL 加载与契约校验。
-
-按 a0-contract.md §2 / §3 校验 events / preferences / queries 三条 JSONL 的
-字段与取值；answers.json 按 query_id 键校验结构；_operations 做结构校验。
-所有校验错误都带 (path, line) 定位，且对任意坏值（非字符串、错误类型、缺失键）
-都转成校验错误而非抛 TypeError/KeyError。
-"""
+"""JSONL 加载与契约校验（a0-contract §2/§3）：坏值转带 (path,line) 校验错误。"""
 
 from __future__ import annotations
 
@@ -27,7 +21,7 @@ INTENTS = {"locate", "greet_check"}
 ANSWER_STATUSES = {"supported", "partial", "unknown", "clarify", "unavailable"}
 PREF_STATUSES = {"active", "superseded"}
 
-# event_type -> 允许的 source_type（与 A1 一致，用于组合校验）
+# event_type -> 允许的 source_type（与 A1 一致）
 EVENT_SOURCES = {
     "first_seen": {"visual"},
     "placed": {"visual", "user_report"},
@@ -40,11 +34,11 @@ EVENT_SOURCES = {
 
 
 class ValidationError(Exception):
-    """数据校验失败。"""
+    pass
 
 
 def load_jsonl(path):
-    """读入 JSONL，返回 (records, errors)。records 附带 ``__line__`` 与 ``__path__``。"""
+    # 记录附带 __line__/__path__ 供校验报错定位
     path = Path(path)
     records = []
     errors = []
@@ -69,7 +63,6 @@ def load_jsonl(path):
 
 
 def load_answers(path):
-    """读入 answers.json。"""
     path = Path(path)
     if not path.exists():
         return {}, [(str(path), 0, "文件不存在")]
@@ -134,7 +127,6 @@ def validate_event(rec):
     # occurred_at 可空；recorded_at 必填
     _check_ts(rec, errors, "occurred_at", required=False)
     _check_ts(rec, errors, "recorded_at", required=True)
-    # object_id / location_id：字符串或 null
     obj = rec.get("object_id")
     if obj is not None and not _is_str(obj):
         errors.append(_err(rec, "必须为字符串或 null", "object_id"))
@@ -145,7 +137,6 @@ def validate_event(rec):
         errors.append(_err(rec, "观察/口述事件必须含 object_id"))
     if _is_str(et) and et in {"first_seen", "placed", "reported"} and not _is_str(loc):
         errors.append(_err(rec, "必须含 location_id", "正向位置事件"))
-    # correction / supersedes
     corr = rec.get("correction")
     if _is_str(et) and et == "corrected" and corr is None:
         errors.append(_err(rec, "corrected 事件必须含 correction"))
@@ -251,7 +242,6 @@ def validate_operation(op, index):
 
 
 def validate_dataset(events, preferences, queries, answers, operations):
-    """整体校验，返回错误列表 [(path, line, message), ...]。"""
     errors = []
     seen_event_ids = set()
     for e in events:
@@ -273,7 +263,6 @@ def validate_dataset(events, preferences, queries, answers, operations):
         errors.extend(validate_query(q))
     for i, op in enumerate(operations):
         errors.extend(validate_operation(op, i))
-    # answers 结构校验
     for qid, ans in answers.items():
         if qid == "_operations":
             continue
@@ -292,7 +281,6 @@ def validate_dataset(events, preferences, queries, answers, operations):
             for c in claims:
                 if not isinstance(c, dict) or "assertion" not in c or "source_event_ids" not in c:
                     errors.append(("answers.json", 0, f"{qid} claim 缺少 assertion/source_event_ids"))
-    # 每个 query 必须有对应 answer；query_id 不得重复
     answer_keys = set(answers.keys())
     seen_qids = set()
     for q in queries:
@@ -307,11 +295,7 @@ def validate_dataset(events, preferences, queries, answers, operations):
 
 
 def load_all(golden_dir, synthetic_dir):
-    """加载并合并 golden + synthetic 数据。
-
-    返回 (events, preferences, queries, answers, operations, errors)。
-    冻结金标（golden）优先：同名 query_id 不被合成数据覆盖。
-    """
+    # 冻结金标优先：同名 query_id 不被合成数据覆盖
     ge, ge_err = load_jsonl(Path(golden_dir) / "events.jsonl")
     gp, gp_err = load_jsonl(Path(golden_dir) / "preferences.jsonl")
     gq, gq_err = load_jsonl(Path(golden_dir) / "queries.jsonl")

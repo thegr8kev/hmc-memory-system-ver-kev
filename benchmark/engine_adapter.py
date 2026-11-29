@@ -1,15 +1,4 @@
-"""A1 事实记忆引擎适配器（B2 对照）。
-
-把 A1 的 :class:`memory_engine.MemoryEngine` 包装成 :class:`BenchmarkAdapter`，
-对齐其实际接口：
-
-- 构造 ``MemoryEngine(db_path=":memory:")``，``close()`` 关闭；无 ``reset()``。
-- ``ingest(scope, record)``：一条方法同时收 event 与 preference（按是否含
-  ``profile_item_id`` 判定 kind）。
-- ``query(scope, request)``：scope 单传，完整 query 作 request（request 内的
-  ``scope`` 须与 scope 参数一致）。
-- ``forget(scope, selector)``：selector 仅支持 ``{"object_id": ...}``。
-"""
+"""A1 MemoryEngine 适配器（B2）：包装 reset/ingest/query/forget 实际接口。"""
 
 from __future__ import annotations
 
@@ -19,15 +8,11 @@ _INTERNAL_KEYS = ("__line__", "__path__")
 
 
 class B2EngineAdapter(BenchmarkAdapter):
-    """包装一个 A1 MemoryEngine 实例。"""
-
     name = "B2"
 
     def __init__(self, engine):
         self.engine = engine
         self._engine_cls = type(engine)
-
-    # ---- BenchmarkAdapter 协议 ----
 
     def reset(self):
         self.engine.close()
@@ -45,8 +30,6 @@ class B2EngineAdapter(BenchmarkAdapter):
     def query(self, query):
         return self.engine.query(query["scope"], query)
 
-    # ---- helpers ----
-
     @staticmethod
     def _scope(record):
         return {
@@ -61,7 +44,6 @@ class B2EngineAdapter(BenchmarkAdapter):
 
 
 def make_engine_adapter():
-    """加载 A1 引擎并返回 B2 适配器；不可用时抛出带说明的 ImportError。"""
     try:
         from memory_engine import MemoryEngine
     except ImportError as exc:  # noqa: BLE001

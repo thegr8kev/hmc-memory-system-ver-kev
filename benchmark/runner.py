@@ -8,19 +8,14 @@ from pathlib import Path
 from . import timeutil as T
 from .scorer import Scorer
 
-# 同刻步骤顺序：摄入(0) → 删除(1) → 查询(2)，保证 forget 在 T5-Q3 之前生效
+# 同刻顺序：摄入 → 删除 → 查询，保证 forget 先于目标查询生效
 RANK_INGEST = 0
 RANK_FORGET = 1
 RANK_QUERY = 2
 
 
 def replay(adapter, events, preferences, queries, operations):
-    """按契约 §1 时间语义重放，返回 {query_id: system_answer}。
-
-    稳定排序：解析后时刻 → 记录 id 字典序 → 入库序。forget 按 effective_at 生效，
-    且通过 applied_before 保证在目标查询之前调用；查询的 knowledge_as_of 只决定其
-    内部截止，不决定其调用次序。
-    """
+    """契约 §1 重放：时刻 → 记录 id 字典序 → 入库序；knowledge_as_of 只决定查询内部截止。"""
     adapter.reset()
     # applied_before -> forget 的 effective_at（查询须不早于它被调用）
     forget_before = {}
@@ -76,7 +71,7 @@ def score_all(events, preferences, operations, queries, answers, system_answers)
 
 
 def golden_selfcheck(events, preferences, operations, queries, answers):
-    """金标自检：把金标答案当作系统输出，评分器必须给出满分（M1/M3/M4=1, M2=0）。"""
+    # 金标当系统输出，评分器必须满分
     system = {qid: answers[qid] for qid in answers if qid != "_operations"}
     return score_all(events, preferences, operations, queries, answers, system)
 
@@ -107,7 +102,6 @@ def write_results(out_dir, baseline_name, per_query, metrics, errors):
 
 
 def write_report(out_dir, baselines_summary):
-    """把各基线指标与错误分布写成 markdown 报告。"""
     out = Path(out_dir) / "report.md"
     lines = ["# A2 评测基准运行报告", ""]
     for name, entry in baselines_summary.items():
