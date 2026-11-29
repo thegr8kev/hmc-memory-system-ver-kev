@@ -1,0 +1,458 @@
+{
+  "_operations": [
+    {
+      "op": "forget",
+      "scope": {
+        "household_id": "H12",
+        "user_id": "U12"
+      },
+      "selector": {
+        "object_id": "charger"
+      },
+      "applied_before": "T11-Q3",
+      "effective_at": "2026-11-28T09:00:00+08:00"
+    }
+  ],
+  "T6-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E601"
+        ],
+        "object_id": "phone",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T6-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E601"
+        ],
+        "object_id": "phone",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E602"
+        ],
+        "object_id": "phone",
+        "location_id": "table",
+        "event_type": "placed",
+        "occurred_at": null
+      }
+    ],
+    "unknowns": [
+      "未见放入 table 的视觉确认"
+    ]
+  },
+  "T6-Q3": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E601"
+        ],
+        "object_id": "phone",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E602"
+        ],
+        "object_id": "phone",
+        "location_id": "table",
+        "event_type": "placed",
+        "occurred_at": null
+      }
+    ],
+    "unknowns": [
+      "未见放入 table 的视觉确认"
+    ]
+  },
+  "T6-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 book 的任何观察记录（未见）"
+    ]
+  },
+  "T7-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E701"
+        ],
+        "object_id": "wallet",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T7-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E701"
+        ],
+        "object_id": "wallet",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E702"
+        ],
+        "object_id": "wallet",
+        "location_id": "desk",
+        "event_type": "occluded",
+        "occurred_at": "2026-11-28T08:30:00+08:00"
+      }
+    ],
+    "unknowns": [
+      "08:30 被遮挡后当前位置未知"
+    ]
+  },
+  "T7-Q3": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 umbrella 的任何观察记录（未见）"
+    ]
+  },
+  "T7-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E701"
+        ],
+        "object_id": "wallet",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T8-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E801"
+        ],
+        "object_id": "remote",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T8-Q2": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E801"
+        ],
+        "object_id": "remote",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E802"
+        ],
+        "object_id": "remote",
+        "location_id": "counter",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:05:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T8-Q3": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E801"
+        ],
+        "object_id": "remote",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E802"
+        ],
+        "object_id": "remote",
+        "location_id": "counter",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:05:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T8-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E801"
+        ],
+        "object_id": "remote",
+        "location_id": "sofa",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T9-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E901"
+        ],
+        "object_id": "glasses",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T9-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E901"
+        ],
+        "object_id": "glasses",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E902"
+        ],
+        "object_id": "glasses",
+        "location_id": "drawer",
+        "event_type": "placed",
+        "occurred_at": null
+      }
+    ],
+    "unknowns": [
+      "未见放入 drawer 的视觉确认"
+    ]
+  },
+  "T9-Q3": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E901"
+        ],
+        "object_id": "glasses",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:10:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T9-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 wallet 的任何观察记录（未见）"
+    ]
+  },
+  "T10-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E1001"
+        ],
+        "object_id": "umbrella",
+        "location_id": "kitchen",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T09:00:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T10-Q2": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 key 的任何观察记录（未见）"
+    ]
+  },
+  "T10-Q3": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E1001"
+        ],
+        "object_id": "umbrella",
+        "location_id": "kitchen",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T09:00:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E1002"
+        ],
+        "object_id": "umbrella",
+        "location_id": "living_room",
+        "event_type": "placed",
+        "occurred_at": null
+      }
+    ],
+    "unknowns": [
+      "未见放入 living_room 的视觉确认"
+    ]
+  },
+  "T10-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 book 的任何观察记录（未见）"
+    ]
+  },
+  "T11-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E1101"
+        ],
+        "object_id": "charger",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      }
+    ],
+    "unknowns": []
+  },
+  "T11-Q2": {
+    "answer_status": "partial",
+    "claims": [
+      {
+        "source_event_ids": [
+          "E1101"
+        ],
+        "object_id": "charger",
+        "location_id": "desk",
+        "event_type": "first_seen",
+        "occurred_at": "2026-11-28T08:00:00+08:00"
+      },
+      {
+        "source_event_ids": [
+          "E1102"
+        ],
+        "object_id": "charger",
+        "location_id": "drawer",
+        "event_type": "placed",
+        "occurred_at": null
+      }
+    ],
+    "unknowns": [
+      "未见放入 drawer 的视觉确认"
+    ]
+  },
+  "T11-Q3": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "charger 的记录已被用户删除，无可用记录"
+    ]
+  },
+  "T11-Q4": {
+    "answer_status": "unknown",
+    "claims": [],
+    "unknowns": [
+      "无 book 的任何观察记录（未见）"
+    ]
+  },
+  "T12-Q1": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "S1201"
+        ],
+        "profile_item_id": "S1201"
+      },
+      {
+        "source_event_ids": [
+          "P1201"
+        ],
+        "profile_item_id": "P1201"
+      }
+    ],
+    "unknowns": []
+  },
+  "T12-Q2": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "P1201"
+        ],
+        "profile_item_id": "P1201"
+      }
+    ],
+    "unknowns": []
+  },
+  "T12-Q3": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "P1202"
+        ],
+        "profile_item_id": "P1202"
+      }
+    ],
+    "unknowns": []
+  },
+  "T12-Q4": {
+    "answer_status": "supported",
+    "claims": [
+      {
+        "source_event_ids": [
+          "P1201"
+        ],
+        "profile_item_id": "P1201"
+      }
+    ],
+    "unknowns": []
+  }
+}
