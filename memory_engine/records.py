@@ -29,19 +29,19 @@ EVENT_SOURCES = {
 
 
 class ValidationError(ValueError):
-    """The request does not satisfy the engine's input contract."""
+    """Invalid input under the A0 contract."""
 
 
 class ScopeError(ValidationError):
-    """A record or request does not belong to the supplied authorization scope."""
+    """Input outside the caller's authorization scope."""
 
 
 class ConflictError(ValueError):
-    """A scoped record ID was reused with a different payload."""
+    """A scoped ID was reused with a different payload."""
 
 
 class ForgottenRecordError(ValueError):
-    """A previously deleted record ID cannot be ingested again."""
+    """A deleted ID cannot be ingested again."""
 
 
 def mapping(value, field):

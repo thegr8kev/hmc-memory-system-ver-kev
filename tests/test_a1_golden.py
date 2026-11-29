@@ -60,8 +60,7 @@ class GoldenReplayTests(unittest.TestCase):
                             for item in actual["claims"]
                         ],
                     )
-                    # The contract requires disclosure of each expected blind spot.
-                    # T1-Q2 and T5-Q2 have identical inputs but different fixture lists.
+                    # T1-Q2 and T5-Q2 share inputs but list different blind spots.
                     self.assertLessEqual(
                         {equivalent_wording(item) for item in expected["unknowns"]},
                         {equivalent_wording(item) for item in actual["unknowns"]},

@@ -15,7 +15,7 @@ def knowledge_order(event):
 
 
 def effective_events(events):
-    """Resolve visible corrections newest first in dependency (insertion) order."""
+    """Reverse insertion order lets retractions disable earlier corrections."""
     corrections = {}
     for event in reversed(events):
         if event["event_type"] != "corrected" or event["event_id"] in corrections:
@@ -70,7 +70,7 @@ def object_state(events, retracted):
     observations = [event for event in visual if event["event_type"] in {"first_seen", "placed"}]
     last_visual = observations[-1] if observations else None
 
-    # A late observation is history even if it was recorded after a newer observation.
+    # Later arrival does not replace a newer observation (A0 §1).
     late_visuals = []
     earliest_newer = None
     known_observations = (event for event in reversed(observations) if event["occurred_at"] is not None)

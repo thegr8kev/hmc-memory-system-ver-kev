@@ -53,11 +53,7 @@ SCOPE_SQL = "household_id = ? AND user_id = ?"
 
 
 class MemoryEngine:
-    """One SQLite connection. The caller supplies the authenticated household/user.
-
-    Use one instance per thread. The context manager closes the connection.
-    Inputs and outputs are JSON-compatible mappings.
-    """
+    """Callers authenticate the scope and use one instance per thread."""
 
     def __init__(self, db_path=":memory:"):
         self._db = sqlite3.connect(db_path, isolation_level=None)
@@ -129,7 +125,7 @@ class MemoryEngine:
         return json.loads(row["state"]) if row is not None else object_state([], [])
 
     def ingest(self, scope, event):
-        """Append an A0 event or preference, or return the original write receipt."""
+        """Identical retries return the original write receipt."""
         scope = scope_key(scope)
         event = mapping(event, "record")
         check_scope(scope, event)
@@ -185,10 +181,7 @@ class MemoryEngine:
                     raise ValidationError("only observations or reports can receive a location amendment")
 
     def correct(self, scope, target_event_id, correction):
-        """Append a corrected event. A compact form can supply event_id, type, recorded_at
-        and optionally location_id, occurred_at, and evidence_ref. An amendment
-        supplies at least one of those optional fields. Scope and object are bound here.
-        """
+        """Compact corrections bind the caller's scope and the target's object."""
         scope = scope_key(scope)
         target_event_id = string(target_event_id, "target_event_id")
         correction = mapping(correction, "correction")
@@ -232,7 +225,7 @@ class MemoryEngine:
             return self._append(scope, "event", payload)
 
     def query(self, scope, request):
-        """Read an as-of snapshot. event_time_range uses inclusive start/end bounds."""
+        """Occurrence bounds are inclusive."""
         scope = scope_key(scope)
         request = mapping(request, "request")
         if "scope" in request and scope_key(request["scope"]) != scope:
@@ -298,7 +291,7 @@ class MemoryEngine:
         )
 
     def forget(self, scope, selector):
-        """Delete the object and its audit records from every snapshot in this scope."""
+        """Deletion applies even to historical snapshots (A0 §5)."""
         scope = scope_key(scope)
         selector = mapping(selector, "selector")
         if selector.keys() != {"object_id"}:
@@ -321,14 +314,13 @@ class MemoryEngine:
             return {"deleted_count": len(events)}
 
     def get_state(self, scope, object_id):
-        """Read the persisted projection of all currently ingested object events."""
         scope = scope_key(scope)
         object_id = string(object_id, "object_id")
         with self._transaction():
             return self._load_projection(scope, object_id)
 
     def audit_log(self, scope, *, object_id=None, knowledge_as_of=None):
-        """Return authorized audit events in occurrence order, including inactive originals."""
+        """Include inactive originals in occurrence order."""
         parameters = scope_key(scope)
         statement = f"SELECT payload FROM records WHERE {SCOPE_SQL} AND kind = 'event'"
         if object_id is not None:
@@ -342,7 +334,6 @@ class MemoryEngine:
             return sorted((json.loads(row["payload"]) for row in rows), key=event_order)
 
     def rebuild_projections(self):
-        """Replace all object projections from the surviving audit records atomically."""
         with self._transaction(write=True):
             self._db.execute("DELETE FROM projections")
             objects = defaultdict(list)
