@@ -1,0 +1,67 @@
+{
+  "scenario_id": "V-KEY-01",
+  "scope": {"household_id": "H-V1", "user_id": "U-V1"},
+  "object_id": "key",
+  "description": "单机位合成观察：08:10 首次看到 key 在桌面；08:20 被遮挡；09:00 口述放进抽屉但无发生时间；另一机位 08:05 的观察到 09:03 才补录。",
+  "observations": [
+    {
+      "observation_id": "V1-OBS1",
+      "kind": "visible",
+      "object_id": "key",
+      "location_id": "desk",
+      "occurred_at": "2026-11-28T08:10:00+08:00",
+      "recorded_at": "2026-11-28T08:10:00+08:00",
+      "evidence_ref": "cam1/001.jpg",
+      "note": "首次看到 key 在桌面"
+    },
+    {
+      "observation_id": "V1-OBS2",
+      "kind": "occluded",
+      "object_id": "key",
+      "location_id": "desk",
+      "occurred_at": "2026-11-28T08:20:00+08:00",
+      "recorded_at": "2026-11-28T08:20:00+08:00",
+      "evidence_ref": "cam1/002.jpg",
+      "note": "key 被遮挡，之后桌面不再可见"
+    },
+    {
+      "observation_id": "V1-OBS3",
+      "kind": "user_report",
+      "event_type": "placed",
+      "object_id": "key",
+      "location_id": "drawer",
+      "occurred_at": null,
+      "recorded_at": "2026-11-28T09:00:00+08:00",
+      "evidence_ref": null,
+      "note": "口述「钥匙放抽屉了」，不知道何时放入"
+    },
+    {
+      "observation_id": "V1-OBS4",
+      "kind": "visible",
+      "event_type": "first_seen",
+      "object_id": "key",
+      "location_id": "counter",
+      "occurred_at": "2026-11-28T08:05:00+08:00",
+      "recorded_at": "2026-11-28T09:03:00+08:00",
+      "evidence_ref": "cam2/001.jpg",
+      "note": "另一路机位 08:05 的观察，09:03 才补录（晚到）"
+    }
+  ],
+  "queries": [
+    {
+      "query_id": "V1-Q1",
+      "knowledge_as_of": "2026-11-28T08:30:00+08:00",
+      "note": "遮挡之后、口述之前：只应回 last-seen + 当前位置未知"
+    },
+    {
+      "query_id": "V1-Q2",
+      "knowledge_as_of": "2026-11-28T09:01:00+08:00",
+      "note": "包含 09:00 无发生时间的抽屉口述"
+    },
+    {
+      "query_id": "V1-Q3",
+      "knowledge_as_of": "2026-11-28T09:05:00+08:00",
+      "note": "包含 09:03 补录的 08:05 晚到观察"
+    }
+  ]
+}
