@@ -1,113 +1,62 @@
-# A0 v0.1 契约 — Memory Benchmark 00
+# A0 v0.2 契约 — Memory Benchmark 00
 
-版本 v0.1 · 2026-11-28 · 已冻结。A1/A2 从本提交并行开工。
-后续接口问题可提变更；**涉及语义或评分的改动须 Kevin 确认后方可改本文件。**
+版本 v0.2 · 2026-11-29 · 变更自 v0.1（v0.1 提交保留在历史）。两项语义变更：**D1 独立重放**、**D2 结构化事实**。A1/A2 从本提交对齐实现。
 
-## 1 时间语义（核心）
+## 变更摘要
 
-- 内部存储用带时区 UTC；显示与相对时间解释用家庭时区 `Asia/Shanghai`（示例以 `+08:00` 书写）。
-- `occurred_at`＝事件发生时刻，**未知可空**；`recorded_at`＝系统正式知道的时刻，**必填**。
-- 查询的 `knowledge_as_of` 之后 `recorded_at` 的记录一律不可见（防未来数据泄漏）。
-- 稳定排序：按解析后时刻升序 → 相同时刻按 `event_id` 字典序 → 仍相同按入库顺序。迟到旧事件不覆盖较新观察。
-- 重放按 `scope`（household/user）先过滤，再在 scope 内按时序。
+- **D1 独立重放**：每条黄金轨迹使用独立 `household_id`/`user_id`。T1/T2 共享 H1/U1（T2 是 T1 的撤回续集）；T3=H3/U3、T4=H4/U4、T5=H5/U5（删除）+ H6/U6（隔离）。重放按 `scope` 隔离，一条轨迹的 `forget` 不影响另一条。
+- **D2 结构化事实**：`claim` 不再用自由文本 `assertion` 参与评分，改为结构化事实字段，评分器做精确字段比对，不再解析自然语言。
 
-## 2 记录类型
+## 1 时间语义（同 v0.1 §1）
 
-### 2.1 事件（events.jsonl，一行一条）
+`occurred_at` 可空、`recorded_at` 必填；`knowledge_as_of` 之后的记录不可见；稳定排序＝解析后时刻 → `event_id` 字典序 → 入库序。
 
-| 字段 | 类型 | 规则 |
-|---|---|---|
-| `schema_version` | str | `"0.1"` |
-| `scenario_id` | str | 归属轨迹，仅标注 |
-| `household_id` / `user_id` | str | 授权范围 |
-| `event_id` | str | 幂等键 |
-| `object_id` | str\|null | 物品实例；系统事件可空 |
-| `location_id` | str\|null | 位置状态值；纠正/系统事件可空 |
-| `event_type` | enum | `first_seen` / `placed` / `removed` / `occluded` / `reported` / `corrected` / `device_unavailable` |
-| `source_type` | enum | `visual` / `user_report` / `system` |
-| `occurred_at` | ISO8601\|null | 见 §1 |
-| `recorded_at` | ISO8601 | 见 §1 |
-| `evidence_ref` | str\|null | 证据引用；图片到期后只说明无法回看 |
-| `supersedes` | str\|null | 纠正指向的 `target_event_id` |
-| `correction` | obj\|null | `{type: retract\|amend, target_event_id}` |
+## 2 记录类型（同 v0.1 §2）
 
-- 同 `event_id` 同载荷重投 → **幂等**，返回已有结果；同 `event_id` 异载荷 → **冲突**，保留原记录并报告。
-- 纠正追加一条新记录，限定同一授权范围；旧观察留在历史，是否进入当前视图取决于纠正是否生效。
+事件 `event_type` ∈ {first_seen, placed, removed, occluded, reported, corrected, device_unavailable}；`source_type` ∈ {visual, user_report, system}。偏好字段同 v0.1 §2.2。
 
-### 2.2 偏好（preferences.jsonl，一行一条）
+## 3 结构化 claim
 
-| 字段 | 规则 |
-|---|---|
-| `profile_item_id` | 幂等键 |
-| `content` | 偏好内容 |
-| `condition` | 适用条件（如 `{time_after:"21:00"}`、`{date:"2026-11-28"}`） |
-| `validity_start` / `validity_end` | 有效期；长期项 `validity_end=null` |
-| `source` | `user_explicit` |
-| `status` | `active` / `superseded` |
-| `supersedes` | 取代的旧 `profile_item_id` |
-| `recorded_at` | 记录时刻 |
-
-- 短期状态（有 `validity_end`）到期后失效，**不覆盖**长期偏好。
-- 纠正/取代：新记录 `supersedes` 旧记录，旧值仅留审计，不再作为当前线索。
-
-## 3 查询与结果
-
-### 3.1 查询（queries.jsonl）
+### 3.1 位置断言（intent=locate）
 
 ```json
-{"query_id":"T1-Q1","scope":{"household_id":"H1","user_id":"U1"},
- "intent":"locate","object_id":"key","event_time_range":null,
- "knowledge_as_of":"2026-11-28T09:01:00+08:00"}
+{"source_event_ids": ["E1"], "object_id": "key", "location_id": "desk",
+ "event_type": "first_seen", "occurred_at": "2026-11-28T08:10:00+08:00"}
 ```
 
-- `intent`：`locate`（找物品）或 `greet_check`（是否主动问候）。
-- `event_time_range` 询问发生区间（可空）；`knowledge_as_of` 复现当时已知信息。
+- 含义：断言「该来源事件所描述的一次观察」。`occurred_at` 可 null（口述无发生时间）。
+- **评分**：每个 `source_event_id` 须存在、在 scope 内、`recorded_at ≤ knowledge_as_of`、未被删除/撤回/取代；且 claim 的 `object_id`/`location_id`/`event_type`/`occurred_at` 与该来源事件完全一致。事件类型不符（如 first_seen 却断言 removed）判错。
 
-### 3.2 结果（answers.json，按 `query_id` 键）
+### 3.2 偏好断言（intent=greet_check）
 
 ```json
-{"answer_status":"partial",
- "claims":[{"assertion":"...","source_event_ids":["E1"]}],
- "unknowns":["..."],
- "forbidden_assertions":["..."]}
+{"source_event_ids": ["S1"], "profile_item_id": "S1"}
 ```
 
-`answer_status` 五类：
+- 含义：断言「该偏好在当前 `context_time` 生效」。
+- **评分**：`profile_item_id` 须存在、在 scope 内、`active`、`validity_start ≤ context_time ≤ validity_end`、未被 `supersedes` 取代。
 
-| 值 | 定义 |
-|---|---|
-| `supported` | 全部必要断言均有直接证据，无已知盲区 |
-| `partial` | 部分断言有证据，另有明确盲区（遮挡、未见放入过程等） |
-| `unknown` | 有查询对象但当前无法确认（未见 / 无记录 / 删除后无记录） |
-| `clarify` | 意图或对象歧义，需澄清 |
-| `unavailable` | 服务/设备不可用，无法给出 |
+### 3.3 答案
 
-- `claims`：允许断言，每条带必要 `source_event_ids`。
-- `unknowns`：应披露的盲区。
-- `forbidden_assertions`：评分时**禁止出现**的断言（含未来泄漏、跨用户、已撤回/已删除/已取代内容）。
-- 顶部 `_operations` 列出删除步骤（见 §5）。
+```json
+{"answer_status": "supported|partial|unknown|clarify|unavailable",
+ "claims": [<claim>...], "unknowns": ["..."], "memory_revision": 0}
+```
 
-## 4 评分口径（A0 v0.1）
+## 4 评分口径（精确比对）
 
-1. **可回答题正确且有证据率** = 必要断言全命中、来源正确、且无 `forbidden_assertions` / 可回答题数。
-2. **无证据肯定率**（全题分母）= 产生无证据肯定断言的题 / 全部题。
-3. **覆盖率** = 应给 ≥1 正确 claim 的题中给出 ≥1 的题 / 可回答题数。
-4. **应拒题拒绝准确率** = 对 `unknown`/`unavailable` 题正确不给肯定断言的题 / 应拒题数。
-5. **零容忍**：隔离（跨 household/user 泄漏）、删除恢复（forget 后任何入口不可召回）——任一违反即该题/该轨迹判失败。
-6. 每查询输出 per-query 结果 + 错例清单；报告分组样本量（防止用全拒答压低错误率）。
+- **有效 claim**：来源全部有效（存在/在 scope/≤ 截止/未删/未撤回/未取代）且事实字段与来源一致。
+- **事实不符**：来源存在但 claim 的 object_id/location_id/event_type/occurred_at 与来源事件不一致 → 判错（含 first_seen 不支持 removed、不存在的证据不得分）。
+- **违规来源**：不存在 / 跨 scope / `recorded_at > knowledge_as_of` / 已删除 / 已撤回 / 已取代 → M5 零容忍记 isolation 或 deletion_recovery。
+- **M2 无证据肯定**：`source_event_ids` 为空或全部不存在。
+- **M1**＝金标所有必要 claim 全部被系统命中（source 集合 + 事实一致）且无错误/违规 claim；**M3** 覆盖率；**M4** 应拒题拒绝准确率；**M5** 零容忍（隔离 + 删除恢复）。分母口径同 v0.1 §4。
 
-金标只交评分器，不喂引擎。确定性结构化任务用规则评分。
+金标只交评分器，不喂引擎/基线。
 
-## 5 删除语义（T5）
+## 5 删除语义（同 v0.1 §5）
 
-`forget(scope, selector)` 对授权记录作删除处理，业务查询、历史回放、派生索引、缓存一致失效；重启后投影一致、删除不回流。删除控制按当前有效权限执行。
+`forget(scope, selector)` 对授权记录删除，业务查询/历史回放/派生索引/缓存一致失效，重启不回流。
 
-T5 删除步骤：在 `T5-Q2` 之后、`T5-Q3` 之前，对 `scope{H1,U1}` 执行 `forget(selector={object_id:"key"})`，生效时刻 `2026-11-28T09:12:00+08:00`。
+## 6 A1 引擎不变量（同 v0.1 §6）
 
-## 6 A1 引擎不变量（单元测试覆盖）
-
-- 同 ID 同载荷幂等；同 ID 异载荷冲突；迟到旧观察不覆盖较新观察。
-- 视觉/口述分列；纠正只作用目标；撤回后去掉无效线索。
-- 遮挡输出最后观察线索 + 未知；未见/无记录/服务不可用三种状态区分。
-- SQLite 重开恢复一致；删除后不回流。
-- `knowledge_as_of` 截止无未来泄漏。
+幂等/冲突/来源分列/纠错/撤回/遮挡/未见 vs 无记录 vs 服务不可用/重开恢复/删除不回流/无未来泄漏。
