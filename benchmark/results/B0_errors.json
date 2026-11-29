@@ -70,16 +70,6 @@
     "forbidden_violations": []
   },
   {
-    "query_id": "T5-Q2",
-    "scenario_id": "T5",
-    "golden_status": "partial",
-    "system_status": "supported",
-    "reasons": [
-      "必要断言 1/4 未全命中"
-    ],
-    "forbidden_violations": []
-  },
-  {
     "query_id": "T6-Q2",
     "scenario_id": "T6",
     "golden_status": "partial",

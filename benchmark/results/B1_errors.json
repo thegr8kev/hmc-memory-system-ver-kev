@@ -50,16 +50,6 @@
     "forbidden_violations": []
   },
   {
-    "query_id": "T5-Q2",
-    "scenario_id": "T5",
-    "golden_status": "partial",
-    "system_status": "supported",
-    "reasons": [
-      "必要断言 1/4 未全命中"
-    ],
-    "forbidden_violations": []
-  },
-  {
     "query_id": "T6-Q2",
     "scenario_id": "T6",
     "golden_status": "partial",
@@ -126,18 +116,12 @@
     "system_status": "supported",
     "reasons": [
       "必要断言 0/1 未全命中",
-      "forbidden 违规 2 处"
+      "违规 1 处"
     ],
     "forbidden_violations": [
       {
         "source_id": "E902",
-        "reason": "retracted",
-        "assertion": "glasses 在 drawer"
-      },
-      {
-        "reason": "forbidden_assertion",
-        "forbidden_text": "glasses 在 drawer（E902 已撤回）",
-        "assertion": "glasses 在 drawer"
+        "reason": "retracted"
       }
     ]
   },

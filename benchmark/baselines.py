@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from . import timeutil as T
-from .adapter import BenchmarkAdapter, make_answer, make_claim
+from .adapter import BenchmarkAdapter, claim_from_event, make_answer, make_pref_claim
 from .scorer import scope_matches, selector_matches
 
 LOCATION_BEARING = {"first_seen", "placed", "reported"}
@@ -14,20 +14,14 @@ LOCATION_BEARING = {"first_seen", "placed", "reported"}
 def _locate_status(event, obj):
     et = event.get("event_type")
     loc = event.get("location_id")
-    eid = event.get("event_id")
     if et == "device_unavailable":
         return make_answer("unavailable", [], [f"设备不可用，无法确认 {obj} 当前位置"])
     if et == "removed":
-        return make_answer(
-            "partial",
-            [make_claim(f"{obj} 已从 {loc} 移除", [eid])] if loc else [],
-            [f"{obj} 当前位置未知"],
-        )
+        return make_answer("partial", [claim_from_event(event)] if loc else [], [f"{obj} 当前位置未知"])
     if et == "occluded":
-        claims = [make_claim(f"{obj} 在 {loc} 被遮挡", [eid])] if loc else []
-        return make_answer("partial", claims, [f"{obj} 被遮挡后当前位置未知"])
+        return make_answer("partial", [claim_from_event(event)], [f"{obj} 被遮挡后当前位置未知"])
     if et in LOCATION_BEARING and loc:
-        return make_answer("supported", [make_claim(f"{obj} 在 {loc}", [eid])], [])
+        return make_answer("supported", [claim_from_event(event)], [])
     return make_answer("unknown", [], [f"无法确认 {obj} 当前位置"])
 
 
@@ -92,7 +86,7 @@ class B0NoLongTermMemory(BenchmarkAdapter):
         latest = max(cands, key=lambda p: T.utc(p["recorded_at"]))
         return make_answer(
             "supported",
-            [make_claim(latest.get("content", ""), [latest["profile_item_id"]])],
+            [make_pref_claim([latest["profile_item_id"]], latest["profile_item_id"])],
             [],
         )
 
@@ -228,6 +222,6 @@ class B1RecentCoveringKeyword(BenchmarkAdapter):
         latest = max(cands, key=lambda p: T.utc(p["recorded_at"]))
         return make_answer(
             "supported",
-            [make_claim(latest.get("content", ""), [latest["profile_item_id"]])],
+            [make_pref_claim([latest["profile_item_id"]], latest["profile_item_id"])],
             [],
         )

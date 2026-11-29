@@ -13,8 +13,28 @@ def make_answer(status, claims=None, unknowns=None):
     }
 
 
-def make_claim(assertion, source_event_ids):
-    return {"assertion": assertion, "source_event_ids": list(source_event_ids)}
+def make_locate_claim(source_event_ids, object_id, location_id, event_type, occurred_at):
+    return {
+        "source_event_ids": list(source_event_ids),
+        "object_id": object_id,
+        "location_id": location_id,
+        "event_type": event_type,
+        "occurred_at": occurred_at,
+    }
+
+
+def make_pref_claim(source_event_ids, profile_item_id):
+    return {"source_event_ids": list(source_event_ids), "profile_item_id": profile_item_id}
+
+
+def claim_from_event(event):
+    return make_locate_claim(
+        [event["event_id"]],
+        event.get("object_id"),
+        event.get("location_id"),
+        event.get("event_type"),
+        event.get("occurred_at"),
+    )
 
 
 class BenchmarkAdapter(ABC):

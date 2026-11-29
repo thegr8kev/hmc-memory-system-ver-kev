@@ -241,6 +241,33 @@ def validate_operation(op, index):
     return errors
 
 
+def validate_claim(c, qid):
+    """校验结构化 claim（契约 §3.1/§3.2）。"""
+    errs = []
+    if not isinstance(c, dict):
+        return [("answers.json", 0, f"{qid} claim 必须是对象")]
+    sids = c.get("source_event_ids")
+    if not isinstance(sids, list) or not sids or not all(_is_str(s) for s in sids):
+        errs.append(("answers.json", 0, f"{qid} claim.source_event_ids 必须为非空字符串数组"))
+    if "profile_item_id" in c:
+        if not _is_str(c.get("profile_item_id")):
+            errs.append(("answers.json", 0, f"{qid} claim.profile_item_id 必须为非空字符串"))
+    else:
+        if c.get("object_id") is not None and not _is_str(c.get("object_id")):
+            errs.append(("answers.json", 0, f"{qid} claim.object_id 必须为字符串或 null"))
+        if c.get("location_id") is not None and not _is_str(c.get("location_id")):
+            errs.append(("answers.json", 0, f"{qid} claim.location_id 必须为字符串或 null"))
+        if not _is_str(c.get("event_type")) or c.get("event_type") not in EVENT_TYPES:
+            errs.append(("answers.json", 0, f"{qid} claim.event_type 非法"))
+        occ = c.get("occurred_at")
+        if occ is not None:
+            try:
+                parse_aware(occ)
+            except ValueError as exc:
+                errs.append(("answers.json", 0, f"{qid} claim.occurred_at 非法: {exc}"))
+    return errs
+
+
 def validate_dataset(events, preferences, queries, answers, operations):
     errors = []
     seen_event_ids = set()
@@ -279,8 +306,7 @@ def validate_dataset(events, preferences, queries, answers, operations):
             errors.append(("answers.json", 0, f"{qid} claims 必须是数组"))
         else:
             for c in claims:
-                if not isinstance(c, dict) or "assertion" not in c or "source_event_ids" not in c:
-                    errors.append(("answers.json", 0, f"{qid} claim 缺少 assertion/source_event_ids"))
+                errors.extend(validate_claim(c, qid))
     answer_keys = set(answers.keys())
     seen_qids = set()
     for q in queries:

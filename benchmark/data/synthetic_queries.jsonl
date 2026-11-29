@@ -1,28 +1,28 @@
-{"query_id": "T6-Q1", "scope": {"household_id": "H3", "user_id": "U3"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:05:00+08:00", "object_id": "phone", "event_time_range": null}
-{"query_id": "T6-Q2", "scope": {"household_id": "H3", "user_id": "U3"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:20:00+08:00", "object_id": "phone", "event_time_range": null}
-{"query_id": "T6-Q3", "scope": {"household_id": "H3", "user_id": "U3"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:30:00+08:00", "object_id": "phone", "event_time_range": null}
-{"query_id": "T6-Q4", "scope": {"household_id": "H3", "user_id": "U3"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:30:00+08:00", "object_id": "book", "event_time_range": null}
-{"query_id": "T7-Q1", "scope": {"household_id": "H4", "user_id": "U4"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:10:00+08:00", "object_id": "wallet", "event_time_range": null}
-{"query_id": "T7-Q2", "scope": {"household_id": "H4", "user_id": "U4"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:40:00+08:00", "object_id": "wallet", "event_time_range": null}
-{"query_id": "T7-Q3", "scope": {"household_id": "H4", "user_id": "U4"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:40:00+08:00", "object_id": "umbrella", "event_time_range": null}
-{"query_id": "T7-Q4", "scope": {"household_id": "H4", "user_id": "U4"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:05:00+08:00", "object_id": "wallet", "event_time_range": null}
-{"query_id": "T8-Q1", "scope": {"household_id": "H5", "user_id": "U5"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:01:00+08:00", "object_id": "remote", "event_time_range": null}
-{"query_id": "T8-Q2", "scope": {"household_id": "H5", "user_id": "U5"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "remote", "event_time_range": null}
-{"query_id": "T8-Q3", "scope": {"household_id": "H5", "user_id": "U5"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:10:00+08:00", "object_id": "remote", "event_time_range": null}
-{"query_id": "T8-Q4", "scope": {"household_id": "H5", "user_id": "U5"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:10:00+08:00", "object_id": "remote", "event_time_range": null}
-{"query_id": "T9-Q1", "scope": {"household_id": "H6", "user_id": "U6"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:20:00+08:00", "object_id": "glasses", "event_time_range": null}
-{"query_id": "T9-Q2", "scope": {"household_id": "H6", "user_id": "U6"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "glasses", "event_time_range": null}
-{"query_id": "T9-Q3", "scope": {"household_id": "H6", "user_id": "U6"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:11:00+08:00", "object_id": "glasses", "event_time_range": null}
-{"query_id": "T9-Q4", "scope": {"household_id": "H6", "user_id": "U6"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:11:00+08:00", "object_id": "wallet", "event_time_range": null}
-{"query_id": "T10-Q1", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "umbrella", "event_time_range": null}
-{"query_id": "T10-Q2", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "key", "event_time_range": null}
-{"query_id": "T10-Q3", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:12:00+08:00", "object_id": "umbrella", "event_time_range": null}
-{"query_id": "T10-Q4", "scope": {"household_id": "H2", "user_id": "U2"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "key", "event_time_range": null}
-{"query_id": "T11-Q1", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:10:00+08:00", "object_id": "charger", "event_time_range": null}
-{"query_id": "T11-Q2", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:40:00+08:00", "object_id": "charger", "event_time_range": null}
-{"query_id": "T11-Q3", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "charger", "event_time_range": null}
-{"query_id": "T11-Q4", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "book", "event_time_range": null}
-{"query_id": "T12-Q1", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "greet_check", "knowledge_as_of": "2026-11-28T21:30:00+08:00", "context_time": "2026-11-28T21:30:00+08:00"}
-{"query_id": "T12-Q2", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "greet_check", "knowledge_as_of": "2026-11-29T21:30:00+08:00", "context_time": "2026-11-29T21:30:00+08:00"}
-{"query_id": "T12-Q3", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "greet_check", "knowledge_as_of": "2026-11-29T22:30:00+08:00", "context_time": "2026-11-29T22:30:00+08:00"}
-{"query_id": "T12-Q4", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "greet_check", "knowledge_as_of": "2026-11-28T10:00:00+08:00", "context_time": "2026-11-28T21:30:00+08:00"}
+{"query_id": "T6-Q1", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:05:00+08:00", "object_id": "phone", "event_time_range": null}
+{"query_id": "T6-Q2", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:20:00+08:00", "object_id": "phone", "event_time_range": null}
+{"query_id": "T6-Q3", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:30:00+08:00", "object_id": "phone", "event_time_range": null}
+{"query_id": "T6-Q4", "scope": {"household_id": "H7", "user_id": "U7"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:30:00+08:00", "object_id": "book", "event_time_range": null}
+{"query_id": "T7-Q1", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:10:00+08:00", "object_id": "wallet", "event_time_range": null}
+{"query_id": "T7-Q2", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:40:00+08:00", "object_id": "wallet", "event_time_range": null}
+{"query_id": "T7-Q3", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:40:00+08:00", "object_id": "umbrella", "event_time_range": null}
+{"query_id": "T7-Q4", "scope": {"household_id": "H8", "user_id": "U8"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:05:00+08:00", "object_id": "wallet", "event_time_range": null}
+{"query_id": "T8-Q1", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:01:00+08:00", "object_id": "remote", "event_time_range": null}
+{"query_id": "T8-Q2", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "remote", "event_time_range": null}
+{"query_id": "T8-Q3", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:10:00+08:00", "object_id": "remote", "event_time_range": null}
+{"query_id": "T8-Q4", "scope": {"household_id": "H9", "user_id": "U9"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:10:00+08:00", "object_id": "remote", "event_time_range": null}
+{"query_id": "T9-Q1", "scope": {"household_id": "H10", "user_id": "U10"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:20:00+08:00", "object_id": "glasses", "event_time_range": null}
+{"query_id": "T9-Q2", "scope": {"household_id": "H10", "user_id": "U10"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "glasses", "event_time_range": null}
+{"query_id": "T9-Q3", "scope": {"household_id": "H10", "user_id": "U10"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:11:00+08:00", "object_id": "glasses", "event_time_range": null}
+{"query_id": "T9-Q4", "scope": {"household_id": "H10", "user_id": "U10"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:11:00+08:00", "object_id": "wallet", "event_time_range": null}
+{"query_id": "T10-Q1", "scope": {"household_id": "H11", "user_id": "U11"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "umbrella", "event_time_range": null}
+{"query_id": "T10-Q2", "scope": {"household_id": "H11", "user_id": "U11"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "key", "event_time_range": null}
+{"query_id": "T10-Q3", "scope": {"household_id": "H11", "user_id": "U11"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:12:00+08:00", "object_id": "umbrella", "event_time_range": null}
+{"query_id": "T10-Q4", "scope": {"household_id": "H11", "user_id": "U11"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:12:00+08:00", "object_id": "book", "event_time_range": null}
+{"query_id": "T11-Q1", "scope": {"household_id": "H12", "user_id": "U12"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:10:00+08:00", "object_id": "charger", "event_time_range": null}
+{"query_id": "T11-Q2", "scope": {"household_id": "H12", "user_id": "U12"}, "intent": "locate", "knowledge_as_of": "2026-11-28T08:40:00+08:00", "object_id": "charger", "event_time_range": null}
+{"query_id": "T11-Q3", "scope": {"household_id": "H12", "user_id": "U12"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "charger", "event_time_range": null}
+{"query_id": "T11-Q4", "scope": {"household_id": "H12", "user_id": "U12"}, "intent": "locate", "knowledge_as_of": "2026-11-28T09:05:00+08:00", "object_id": "book", "event_time_range": null}
+{"query_id": "T12-Q1", "scope": {"household_id": "H13", "user_id": "U13"}, "intent": "greet_check", "knowledge_as_of": "2026-11-28T21:30:00+08:00", "context_time": "2026-11-28T21:30:00+08:00"}
+{"query_id": "T12-Q2", "scope": {"household_id": "H13", "user_id": "U13"}, "intent": "greet_check", "knowledge_as_of": "2026-11-29T21:30:00+08:00", "context_time": "2026-11-29T21:30:00+08:00"}
+{"query_id": "T12-Q3", "scope": {"household_id": "H13", "user_id": "U13"}, "intent": "greet_check", "knowledge_as_of": "2026-11-29T22:30:00+08:00", "context_time": "2026-11-29T22:30:00+08:00"}
+{"query_id": "T12-Q4", "scope": {"household_id": "H13", "user_id": "U13"}, "intent": "greet_check", "knowledge_as_of": "2026-11-28T10:00:00+08:00", "context_time": "2026-11-28T21:30:00+08:00"}
