@@ -56,7 +56,13 @@ class MemoryEngineTests(TestCase):
         for scope in (OTHER_USER, OTHER_HOME):
             self.assertEqual(locate(self.engine, scope=scope)["answer_status"], "unknown")
             self.engine.ingest(scope, {**original, **scope, "location_id": "box"})
-            self.assertIn("box", locate(self.engine, scope=scope)["claims"][0]["assertion"])
+            self.assertEqual(locate(self.engine, scope=scope)["claims"][0], {
+                "source_event_ids": ["obs"],
+                "object_id": "keys",
+                "location_id": "box",
+                "event_type": "first_seen",
+                "occurred_at": clock("08:00"),
+            })
             self.assertEqual(before, locate(self.engine))
 
     def test_validation_and_query_scope_binding(self):
@@ -94,7 +100,13 @@ class MemoryEngineTests(TestCase):
         self.assertEqual(claim_ids(locate(self.engine, cutoff="08:00")), ["Z"])
         answer = locate(self.engine, cutoff="08:01")
         self.assertEqual(claim_ids(answer), ["Z", "future"])
-        self.assertIn("08:00", answer["claims"][0]["assertion"])
+        self.assertEqual(answer["claims"][0], {
+            "source_event_ids": ["Z"],
+            "object_id": "keys",
+            "location_id": "newer-in-tie",
+            "event_type": "first_seen",
+            "occurred_at": clock("08:00"),
+        })
         self.assertEqual(self.engine.get_state(HOME, "keys")["last_visual"]["event_id"], "Z")
 
     def test_retraction_and_amendment_are_targeted_and_auditable(self):
@@ -139,8 +151,15 @@ class MemoryEngineTests(TestCase):
             "occurred_at": clock("08:05"),
         })
         answer = locate(self.engine, "08:24")
-        self.assertEqual(claim_ids(answer), ["visual", "old-report", "update-time"])
-        self.assertIn("bag，08:05", answer["claims"][1]["assertion"])
+        self.assertEqual(claim_ids(answer), ["visual", "update-time"])
+        self.assertEqual(answer["claims"][1], {
+            "source_event_ids": ["update-time"],
+            "object_id": "keys",
+            "location_id": None,
+            "event_type": "corrected",
+            "occurred_at": clock("08:05"),
+        })
+        self.assertEqual(self.engine.get_state(HOME, "keys")["last_report"]["location_id"], "bag")
 
     def test_only_known_occurrences_count_in_range_and_corrections_still_apply(self):
         self.engine.ingest(HOME, event("visual"))

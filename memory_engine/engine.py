@@ -286,7 +286,8 @@ class MemoryEngine:
                 [event for event in retracted if event["object_id"] == object_id and in_range(event, bounds)],
             )
         return location_answer(
-            object_id, state, outage, forgotten=self._is_forgotten(scope, "object", object_id),
+            object_id, state, outage, source_events={event["event_id"]: event for event in events},
+            forgotten=self._is_forgotten(scope, "object", object_id),
             any_visual=bool(scoped_visuals), ranged=bounds is not None,
         )
 

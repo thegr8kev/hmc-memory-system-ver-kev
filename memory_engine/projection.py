@@ -110,8 +110,15 @@ def result(status, claims=(), unknowns=()):
     return {"answer_status": status, "claims": list(claims), "unknowns": list(unknowns)}
 
 
-def claim(assertion, source_id):
-    return {"assertion": assertion, "source_event_ids": [source_id]}
+def event_claim(event):
+    occurred = event["occurred_at"]
+    return {
+        "source_event_ids": [event["event_id"]],
+        "object_id": event["object_id"],
+        "location_id": event["location_id"],
+        "event_type": event["event_type"],
+        "occurred_at": household_time(occurred).isoformat() if occurred is not None else None,
+    }
 
 
 def display_time(value):
@@ -121,7 +128,7 @@ def display_time(value):
     return local.strftime("%H:%M:%S" if local.second else "%H:%M")
 
 
-def location_answer(object_id, state, outage, *, forgotten, any_visual, ranged):
+def location_answer(object_id, state, outage, *, source_events, forgotten, any_visual, ranged):
     has_object_evidence = state["visibility_event"] is not None or state["last_report"] is not None
     if forgotten and not has_object_evidence and not state["retracted_report_ids"]:
         return result("unknown", unknowns=[f"{object_id} 的记录已被用户删除，无可用记录"])
@@ -140,45 +147,25 @@ def location_answer(object_id, state, outage, *, forgotten, any_visual, ranged):
     claims = []
     unknowns = []
     if last_visual is not None:
-        location = last_visual["location_id"]
-        occurred = last_visual["occurred_at"]
-        when = f"，{display_time(occurred)}" if occurred else "，观察时间未知"
-        description = f"{object_id} 在 {location}" if supported else f"{object_id} 最后视觉位置 {location}"
-        claims.append(claim(description + when, last_visual["event_id"]))
-        if occurred is None:
+        claims.append(event_claim(last_visual))
+        if last_visual["occurred_at"] is None:
             unknowns.append("最后视觉观察时间未知")
 
     if state["visibility"] in {"occluded", "removed"}:
         action = "被遮挡" if state["visibility"] == "occluded" else "被移走"
         occurred = visibility_event["occurred_at"]
         if occurred is None:
-            description = f"{object_id} {action}，发生时间未知"
             unknowns.append(f"{action}后当前位置未知")
         else:
             when = display_time(occurred)
-            description = f"{object_id} 在 {when} {action}"
             unknowns.append(f"{when} {action}后当前位置未知")
-        claims.append(claim(description, visibility_event["event_id"]))
+        claims.append(event_claim(visibility_event))
 
     if report is not None:
         location = report["location_id"]
         occurred = report["occurred_at"]
-        when = f"，{display_time(occurred)}" if occurred else "，未提供发生时间"
-        inherited_location = report.get("location_source_event_id")
-        if inherited_location is not None:
-            description = f"用户更正了 {object_id} 的观察记录，记录位置为 {location}"
-        elif report["correction"] is not None:
-            description = f"用户提交了 {object_id} 的观察更正"
-            if location is not None:
-                description = f"用户更正 {object_id} 的位置为 {location}"
-        elif report["event_type"] == "placed":
-            description = f"用户口述 {object_id} 已放入 {location}"
-        else:
-            description = f"用户口述 {object_id} 在 {location}"
-        reported_claim = claim(description + when, report["event_id"])
-        if inherited_location is not None:
-            reported_claim["source_event_ids"].insert(0, inherited_location)
-        claims.append(reported_claim)
+        # A0 §3.1 requires source facts, even when an amendment's projection inherits a location.
+        claims.append(event_claim(source_events[report["event_id"]]))
         if report["event_type"] == "placed" and (
             last_visual is None
             or last_visual["event_type"] != "placed"
@@ -190,11 +177,7 @@ def location_answer(object_id, state, outage, *, forgotten, any_visual, ranged):
         if conflict:
             unknowns.append("口述与视觉未对齐")
 
-    for event in state["late_visuals"]:
-        when = display_time(event["occurred_at"])
-        claims.append(claim(
-            f"迟到补录：{when} 在 {event['location_id']} 观察到 {object_id}", event["event_id"]
-        ))
+    claims.extend(event_claim(event) for event in state["late_visuals"])
 
     if not supported:
         for record_id in state["retracted_report_ids"]:
@@ -239,18 +222,8 @@ def preference_answer(preferences, context_time):
 
     claims = []
     for item in sorted(active, key=lambda entry: entry["validity_end"] is None):
-        if item["validity_end"] is not None:
-            local_start = household_time(item["validity_start"])
-            local_end = household_time(item["validity_end"])
-            if local_start.date() == local_end.date():
-                label = f"短期状态，{local_start.date()} 当日有效"
-            else:
-                label = f"短期状态，有效至 {local_end.isoformat()}"
-        elif item["supersedes"] in superseded:
-            label = "纠正后的偏好"
-        else:
-            label = "长期偏好"
-        claims.append(claim(f"{item['content']}（{label}）", item["profile_item_id"]))
+        profile_item_id = item["profile_item_id"]
+        claims.append({"source_event_ids": [profile_item_id], "profile_item_id": profile_item_id})
 
     if claims:
         return result("supported", claims)

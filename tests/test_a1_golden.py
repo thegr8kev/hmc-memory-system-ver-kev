@@ -14,14 +14,6 @@ def load_lines(name):
     return [json.loads(line) for line in (GOLDEN / name).read_text(encoding="utf-8").splitlines()]
 
 
-def equivalent_wording(text):
-    return (
-        text.replace("最后被视觉观察到在 ", "最后视觉位置 ")
-        .replace("抽屉口述（", "原口述（")
-        .replace("今天先别聊（", "今天不主动聊天（")
-    )
-
-
 class GoldenReplayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -50,24 +42,11 @@ class GoldenReplayTests(unittest.TestCase):
                     actual = engine.query(request["scope"], request)
                     expected = self.answers[query_id]
                     self.assertEqual(expected["answer_status"], actual["answer_status"])
-                    self.assertCountEqual(
-                        [
-                            (equivalent_wording(item["assertion"]), tuple(item["source_event_ids"]))
-                            for item in expected["claims"]
-                        ],
-                        [
-                            (equivalent_wording(item["assertion"]), tuple(item["source_event_ids"]))
-                            for item in actual["claims"]
-                        ],
-                    )
-                    # T1-Q2 and T5-Q2 share inputs but list different blind spots.
+                    self.assertCountEqual(expected["claims"], actual["claims"])
                     self.assertLessEqual(
-                        {equivalent_wording(item) for item in expected["unknowns"]},
-                        {equivalent_wording(item) for item in actual["unknowns"]},
+                        {item.replace("抽屉口述（", "原口述（") for item in expected["unknowns"]},
+                        set(actual["unknowns"]),
                     )
-                    for forbidden in expected["forbidden_assertions"]:
-                        for item in actual["claims"]:
-                            self.assertNotIn(forbidden, item["assertion"])
                     self.assertTrue(actual["memory_revision"])
 
     def test_T1_occlusion_report_and_late_arrival(self):
