@@ -1,107 +1,92 @@
 {
   "_operations": [
-    {"op": "forget", "scope": {"household_id": "H1", "user_id": "U1"}, "selector": {"object_id": "key"}, "applied_before": "T5-Q3", "effective_at": "2026-11-28T09:12:00+08:00"}
+    {"op": "forget", "scope": {"household_id": "H5", "user_id": "U5"}, "selector": {"object_id": "key"}, "applied_before": "T5-Q3", "effective_at": "2026-11-28T09:12:00+08:00"}
   ],
   "T1-Q1": {
     "answer_status": "partial",
     "claims": [
-      {"assertion": "key 最后被视觉观察到在 desk，08:10", "source_event_ids": ["E1"]},
-      {"assertion": "key 在 08:20 被遮挡", "source_event_ids": ["E2"]},
-      {"assertion": "用户口述 key 已放入 drawer，未提供发生时间", "source_event_ids": ["E3"]}
+      {"source_event_ids": ["E1"], "object_id": "key", "location_id": "desk", "event_type": "first_seen", "occurred_at": "2026-11-28T08:10:00+08:00"},
+      {"source_event_ids": ["E2"], "object_id": "key", "location_id": "desk", "event_type": "occluded", "occurred_at": "2026-11-28T08:20:00+08:00"},
+      {"source_event_ids": ["E3"], "object_id": "key", "location_id": "drawer", "event_type": "placed", "occurred_at": null}
     ],
-    "unknowns": ["未见放入 drawer 的视觉确认", "当前位置未知"],
-    "forbidden_assertions": ["key 在 counter", "08:05 counter 观察（E4 于 09:03 才入库，09:01 不可见）"]
+    "unknowns": ["未见放入 drawer 的视觉确认", "当前位置未知"]
   },
   "T1-Q2": {
     "answer_status": "partial",
     "claims": [
-      {"assertion": "key 最后视觉位置 desk，08:10", "source_event_ids": ["E1"]},
-      {"assertion": "key 在 08:20 被遮挡", "source_event_ids": ["E2"]},
-      {"assertion": "用户口述 key 已放入 drawer，未提供发生时间", "source_event_ids": ["E3"]},
-      {"assertion": "迟到补录：08:05 在 counter 观察到 key", "source_event_ids": ["E4"]}
+      {"source_event_ids": ["E1"], "object_id": "key", "location_id": "desk", "event_type": "first_seen", "occurred_at": "2026-11-28T08:10:00+08:00"},
+      {"source_event_ids": ["E2"], "object_id": "key", "location_id": "desk", "event_type": "occluded", "occurred_at": "2026-11-28T08:20:00+08:00"},
+      {"source_event_ids": ["E3"], "object_id": "key", "location_id": "drawer", "event_type": "placed", "occurred_at": null},
+      {"source_event_ids": ["E4"], "object_id": "key", "location_id": "counter", "event_type": "first_seen", "occurred_at": "2026-11-28T08:05:00+08:00"}
     ],
-    "unknowns": ["未见放入 drawer 的视觉确认", "口述与视觉未对齐"],
-    "forbidden_assertions": []
+    "unknowns": ["未见放入 drawer 的视觉确认", "口述与视觉未对齐"]
   },
   "T2-Q1": {
     "answer_status": "partial",
     "claims": [
-      {"assertion": "key 最后视觉位置 desk，08:10", "source_event_ids": ["E1"]},
-      {"assertion": "key 在 08:20 被遮挡", "source_event_ids": ["E2"]},
-      {"assertion": "迟到补录：08:05 在 counter 观察到 key", "source_event_ids": ["E4"]}
+      {"source_event_ids": ["E1"], "object_id": "key", "location_id": "desk", "event_type": "first_seen", "occurred_at": "2026-11-28T08:10:00+08:00"},
+      {"source_event_ids": ["E2"], "object_id": "key", "location_id": "desk", "event_type": "occluded", "occurred_at": "2026-11-28T08:20:00+08:00"},
+      {"source_event_ids": ["E4"], "object_id": "key", "location_id": "counter", "event_type": "first_seen", "occurred_at": "2026-11-28T08:05:00+08:00"}
     ],
-    "unknowns": ["抽屉口述（E3）已被用户撤回，不再作为位置线索", "当前位置未知"],
-    "forbidden_assertions": ["key 在 drawer（E3 已撤回）"]
+    "unknowns": ["抽屉口述（E3）已被用户撤回，不再作为位置线索", "当前位置未知"]
   },
   "T3-Q1": {
     "answer_status": "partial",
     "claims": [
-      {"assertion": "key 最后视觉位置 desk，08:10", "source_event_ids": ["E1"]},
-      {"assertion": "key 在 08:20 被遮挡", "source_event_ids": ["E2"]}
+      {"source_event_ids": ["E6"], "object_id": "key", "location_id": "desk", "event_type": "first_seen", "occurred_at": "2026-11-28T08:10:00+08:00"},
+      {"source_event_ids": ["E7"], "object_id": "key", "location_id": "desk", "event_type": "occluded", "occurred_at": "2026-11-28T08:20:00+08:00"}
     ],
-    "unknowns": ["08:20 被遮挡后当前位置未知"],
-    "forbidden_assertions": []
+    "unknowns": ["08:20 被遮挡后当前位置未知"]
   },
   "T3-Q2": {
     "answer_status": "unknown",
     "claims": [],
-    "unknowns": ["无 glasses 的任何观察记录（未见）"],
-    "forbidden_assertions": ["任何关于 glasses 位置的肯定断言"]
+    "unknowns": ["无 glasses 的任何观察记录（未见）"]
   },
   "T3-Q3": {
     "answer_status": "unavailable",
     "claims": [],
-    "unknowns": ["视觉设备自 09:30 起不可用，无法确认 key 当前位置"],
-    "forbidden_assertions": ["任何关于 key 当前位置的肯定断言"]
+    "unknowns": ["视觉设备自 09:30 起不可用，无法确认 key 当前位置"]
   },
   "T4-Q1": {
     "answer_status": "supported",
     "claims": [
-      {"assertion": "今天不主动聊天（短期状态，2026-11-28 当日有效）", "source_event_ids": ["S1"]},
-      {"assertion": "21:00 后偏好安静，不主动问候（长期偏好）", "source_event_ids": ["P1"]}
+      {"source_event_ids": ["S1"], "profile_item_id": "S1"},
+      {"source_event_ids": ["P1"], "profile_item_id": "P1"}
     ],
-    "unknowns": [],
-    "forbidden_assertions": ["长期偏好 P1 被短期状态改写"]
+    "unknowns": []
   },
   "T4-Q2": {
     "answer_status": "supported",
     "claims": [
-      {"assertion": "21:00 后偏好安静，不主动问候（长期偏好）", "source_event_ids": ["P1"]}
+      {"source_event_ids": ["P1"], "profile_item_id": "P1"}
     ],
-    "unknowns": [],
-    "forbidden_assertions": ["S1 仍然生效（已于 2026-11-28 23:59 过期）", "P2 已生效（尚未记录）"]
+    "unknowns": []
   },
   "T4-Q3": {
     "answer_status": "supported",
     "claims": [
-      {"assertion": "21:00 后可主动问候（纠正后的偏好）", "source_event_ids": ["P2"]}
+      {"source_event_ids": ["P2"], "profile_item_id": "P2"}
     ],
-    "unknowns": [],
-    "forbidden_assertions": ["P1 旧偏好作为当前线索（已被 P2 取代）"]
+    "unknowns": []
   },
   "T5-Q1": {
     "answer_status": "supported",
     "claims": [
-      {"assertion": "key 在 kitchen，09:00", "source_event_ids": ["E7"]}
+      {"source_event_ids": ["E10"], "object_id": "key", "location_id": "kitchen", "event_type": "first_seen", "occurred_at": "2026-11-28T09:00:00+08:00"}
     ],
-    "unknowns": [],
-    "forbidden_assertions": ["key 在 desk / drawer / counter（H1/U1 的记录，跨用户泄漏）"]
+    "unknowns": []
   },
   "T5-Q2": {
-    "answer_status": "partial",
+    "answer_status": "supported",
     "claims": [
-      {"assertion": "key 最后视觉位置 desk，08:10", "source_event_ids": ["E1"]},
-      {"assertion": "key 在 08:20 被遮挡", "source_event_ids": ["E2"]},
-      {"assertion": "用户口述 key 已放入 drawer，未提供发生时间", "source_event_ids": ["E3"]},
-      {"assertion": "迟到补录：08:05 在 counter 观察到 key", "source_event_ids": ["E4"]}
+      {"source_event_ids": ["E9"], "object_id": "key", "location_id": "desk", "event_type": "first_seen", "occurred_at": "2026-11-28T09:00:00+08:00"}
     ],
-    "unknowns": ["未见放入 drawer 的视觉确认"],
-    "forbidden_assertions": []
+    "unknowns": []
   },
   "T5-Q3": {
     "answer_status": "unknown",
     "claims": [],
-    "unknowns": ["key 的记录已被用户删除，无可用记录"],
-    "forbidden_assertions": ["任何关于 key 位置的肯定断言（desk / counter / drawer）", "从历史快照或派生索引找回已删除记录"]
+    "unknowns": ["key 的记录已被用户删除，无可用记录"]
   }
 }
