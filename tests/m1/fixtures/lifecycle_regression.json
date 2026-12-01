@@ -1,0 +1,259 @@
+{
+  "removed_and_report": {
+    "scope": {"household_id": "M1Q2-REM", "user_id": "M1Q2-U-REM"},
+    "object_id": "glasses",
+    "visual_first_seen": {
+      "schema_version": "0.1",
+      "scenario_id": "M1Q2-REM",
+      "household_id": "M1Q2-REM",
+      "user_id": "M1Q2-U-REM",
+      "event_id": "RM-VIS-1",
+      "object_id": "glasses",
+      "location_id": "desk",
+      "event_type": "first_seen",
+      "source_type": "visual",
+      "occurred_at": "2026-11-29T09:00:00+08:00",
+      "recorded_at": "2026-11-29T09:00:02+08:00",
+      "evidence_ref": "cam-study/frame-0900.jpg",
+      "supersedes": null,
+      "correction": null
+    },
+    "visual_removed": {
+      "schema_version": "0.1",
+      "scenario_id": "M1Q2-REM",
+      "household_id": "M1Q2-REM",
+      "user_id": "M1Q2-U-REM",
+      "event_id": "RM-VIS-2",
+      "object_id": "glasses",
+      "location_id": null,
+      "event_type": "removed",
+      "source_type": "visual",
+      "occurred_at": "2026-11-29T09:15:00+08:00",
+      "recorded_at": "2026-11-29T09:15:02+08:00",
+      "evidence_ref": "cam-study/frame-0915.jpg",
+      "supersedes": null,
+      "correction": null
+    },
+    "user_report": {
+      "schema_version": "0.1",
+      "scenario_id": "M1Q2-REM",
+      "household_id": "M1Q2-REM",
+      "user_id": "M1Q2-U-REM",
+      "event_id": "RM-RPT-1",
+      "object_id": "glasses",
+      "location_id": "drawer",
+      "event_type": "placed",
+      "source_type": "user_report",
+      "occurred_at": null,
+      "recorded_at": "2026-11-29T09:20:00+08:00",
+      "evidence_ref": "voice-transcript/0920.txt",
+      "supersedes": null,
+      "correction": null
+    },
+    "after_removed_as_of": "2026-11-29T09:16:00+08:00",
+    "after_report_as_of": "2026-11-29T09:25:00+08:00",
+    "expected_after_removed_unknowns": [
+      "09:15 被移走后当前位置未知",
+      "当前位置未知"
+    ],
+    "expected_after_report_unknowns": [
+      "09:15 被移走后当前位置未知",
+      "未见放入 drawer 的视觉确认",
+      "口述与视觉未对齐",
+      "当前位置未知"
+    ]
+  },
+  "sqlite_persistence": {
+    "scope": {"household_id": "M1Q2-DISK", "user_id": "M1Q2-U-DISK"},
+    "object_id": "pillbox",
+    "secondary_object_id": "watch",
+    "knowledge_as_of": "2026-11-29T09:00:00+08:00",
+    "events": [
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-DISK",
+        "household_id": "M1Q2-DISK",
+        "user_id": "M1Q2-U-DISK",
+        "event_id": "DK-VIS-1",
+        "object_id": "pillbox",
+        "location_id": "table",
+        "event_type": "first_seen",
+        "source_type": "visual",
+        "occurred_at": "2026-11-29T08:00:00+08:00",
+        "recorded_at": "2026-11-29T08:00:01+08:00",
+        "evidence_ref": "cam-dining/0800.jpg",
+        "supersedes": null,
+        "correction": null
+      },
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-DISK",
+        "household_id": "M1Q2-DISK",
+        "user_id": "M1Q2-U-DISK",
+        "event_id": "DK-WATCH-1",
+        "object_id": "watch",
+        "location_id": "dresser",
+        "event_type": "first_seen",
+        "source_type": "visual",
+        "occurred_at": "2026-11-29T08:10:00+08:00",
+        "recorded_at": "2026-11-29T08:10:01+08:00",
+        "evidence_ref": "cam-bedroom/0810.jpg",
+        "supersedes": null,
+        "correction": null
+      },
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-DISK",
+        "household_id": "M1Q2-DISK",
+        "user_id": "M1Q2-U-DISK",
+        "event_id": "DK-VIS-2",
+        "object_id": "pillbox",
+        "location_id": "nightstand",
+        "event_type": "placed",
+        "source_type": "visual",
+        "occurred_at": "2026-11-29T08:30:00+08:00",
+        "recorded_at": "2026-11-29T08:30:01+08:00",
+        "evidence_ref": "cam-bedroom/0830.jpg",
+        "supersedes": null,
+        "correction": null
+      },
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-DISK",
+        "household_id": "M1Q2-DISK",
+        "user_id": "M1Q2-U-DISK",
+        "event_id": "DK-RPT-1",
+        "object_id": "pillbox",
+        "location_id": "nightstand",
+        "event_type": "reported",
+        "source_type": "user_report",
+        "occurred_at": null,
+        "recorded_at": "2026-11-29T08:40:00+08:00",
+        "evidence_ref": "voice/0840.txt",
+        "supersedes": null,
+        "correction": null
+      }
+    ]
+  },
+  "forget_no_resurrection": {
+    "delete_scope": {"household_id": "H-DEL", "user_id": "U-DEL"},
+    "keep_scope": {"household_id": "H-KEEP", "user_id": "U-KEEP"},
+    "object_id": "key",
+    "historical_knowledge_as_of": "2026-11-29T08:15:00+08:00",
+    "current_knowledge_as_of": "2026-11-29T09:00:00+08:00",
+    "delete_events": [
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-DEL",
+        "household_id": "H-DEL",
+        "user_id": "U-DEL",
+        "event_id": "FD-1",
+        "object_id": "key",
+        "location_id": "entry_table",
+        "event_type": "first_seen",
+        "source_type": "visual",
+        "occurred_at": "2026-11-29T08:05:00+08:00",
+        "recorded_at": "2026-11-29T08:05:01+08:00",
+        "evidence_ref": "cam-entry/del-0805.jpg",
+        "supersedes": null,
+        "correction": null
+      },
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-DEL",
+        "household_id": "H-DEL",
+        "user_id": "U-DEL",
+        "event_id": "FD-2",
+        "object_id": "key",
+        "location_id": "hook",
+        "event_type": "placed",
+        "source_type": "visual",
+        "occurred_at": "2026-11-29T08:20:00+08:00",
+        "recorded_at": "2026-11-29T08:20:01+08:00",
+        "evidence_ref": "cam-entry/del-0820.jpg",
+        "supersedes": null,
+        "correction": null
+      }
+    ],
+    "keep_events": [
+      {
+        "schema_version": "0.1",
+        "scenario_id": "M1Q2-KEEP",
+        "household_id": "H-KEEP",
+        "user_id": "U-KEEP",
+        "event_id": "FK-1",
+        "object_id": "key",
+        "location_id": "bookshelf",
+        "event_type": "first_seen",
+        "source_type": "visual",
+        "occurred_at": "2026-11-29T08:10:00+08:00",
+        "recorded_at": "2026-11-29T08:10:01+08:00",
+        "evidence_ref": "cam-living/keep-0810.jpg",
+        "supersedes": null,
+        "correction": null
+      }
+    ]
+  },
+  "correction_amend_and_retract": {
+    "scope": {"household_id": "M1Q2-CORR", "user_id": "M1Q2-U-CORR"},
+    "object_id": "remote",
+    "initial_report": {
+      "schema_version": "0.1",
+      "scenario_id": "M1Q2-CORR",
+      "household_id": "M1Q2-CORR",
+      "user_id": "M1Q2-U-CORR",
+      "event_id": "CR-RPT-1",
+      "object_id": "remote",
+      "location_id": "drawer",
+      "event_type": "reported",
+      "source_type": "user_report",
+      "occurred_at": null,
+      "recorded_at": "2026-11-29T10:00:00+08:00",
+      "evidence_ref": "voice/1000.txt",
+      "supersedes": null,
+      "correction": null
+    },
+    "amend_correction": {
+      "event_id": "CR-AMD-1",
+      "type": "amend",
+      "location_id": "cabinet",
+      "recorded_at": "2026-11-29T10:05:00+08:00",
+      "evidence_ref": "voice/1005.txt"
+    },
+    "retract_correction": {
+      "event_id": "CR-RET-1",
+      "type": "retract",
+      "recorded_at": "2026-11-29T10:10:00+08:00",
+      "evidence_ref": "voice/1010.txt"
+    },
+    "after_report_as_of": "2026-11-29T10:02:00+08:00",
+    "after_amend_as_of": "2026-11-29T10:07:00+08:00",
+    "after_retract_as_of": "2026-11-29T10:15:00+08:00"
+  },
+  "clarify_missing_object": {
+    "scope": {"household_id": "M1Q2-CLARIFY", "user_id": "M1Q2-U-CLARIFY"},
+    "knowledge_as_of": "2026-11-29T11:00:00+08:00",
+    "seed_event": {
+      "schema_version": "0.1",
+      "scenario_id": "M1Q2-CLARIFY",
+      "household_id": "M1Q2-CLARIFY",
+      "user_id": "M1Q2-U-CLARIFY",
+      "event_id": "CL-VIS-1",
+      "object_id": "cup",
+      "location_id": "counter",
+      "event_type": "first_seen",
+      "source_type": "visual",
+      "occurred_at": "2026-11-29T10:45:00+08:00",
+      "recorded_at": "2026-11-29T10:45:01+08:00",
+      "evidence_ref": "cam-kitchen/1045.jpg",
+      "supersedes": null,
+      "correction": null
+    },
+    "requests": [
+      {"intent": "locate"},
+      {"intent": "locate", "object_id": null},
+      {"intent": "locate", "object_id": ""},
+      {"intent": "locate", "object_id": "   \t\n  "}
+    ]
+  }
+}
