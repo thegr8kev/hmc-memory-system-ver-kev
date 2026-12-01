@@ -98,6 +98,37 @@ class MapperTests(unittest.TestCase):
         self.assertEqual(event["source_type"], "system")
         self.assertIsNone(event["object_id"])
 
+    def test_absent_requires_evidence_ref(self):
+        with self.assertRaises(MappingError):
+            map_observation(observation(kind="absent", location_id=None, evidence_ref=None))
+        with self.assertRaises(MappingError):
+            map_observation(observation(kind="absent", location_id=None, evidence_ref="   "))
+
+    def test_absent_rejects_missed_detection_flag(self):
+        with self.assertRaises(MappingError):
+            map_observation(observation(
+                kind="absent", location_id=None, missed_detection=True,
+            ))
+
+    def test_absent_rejects_invalid_removal_basis(self):
+        for bad_basis in ("missed_detection", "frame_drop", "", "unknown_basis"):
+            with self.subTest(removal_basis=bad_basis):
+                with self.assertRaises(MappingError):
+                    map_observation(observation(
+                        kind="absent", location_id=None, removal_basis=bad_basis,
+                    ))
+
+    def test_absent_allows_verified_removal_basis_with_evidence(self):
+        event = map_observation(observation(
+            kind="absent",
+            location_id=None,
+            removal_basis="hand_interaction",
+            evidence_ref="cam1/009.jpg",
+        ))
+        self.assertEqual(event["event_type"], "removed")
+        self.assertEqual(event["source_type"], "visual")
+        self.assertEqual(event["evidence_ref"], "cam1/009.jpg")
+
 
 class AdapterQueryTests(unittest.TestCase):
     def setUp(self):

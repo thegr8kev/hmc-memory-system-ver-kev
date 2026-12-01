@@ -52,6 +52,14 @@ LOCATION_REQUIRED = frozenset({"first_seen", "placed", "reported"})
 # Every event except a device outage identifies the object being observed.
 OBJECT_OPTIONAL = frozenset({"device_unavailable"})
 
+# Permitted bases for mapping an ``absent`` observation to ``removed``.
+ALLOWED_REMOVAL_BASES = frozenset({
+    "action_verified",
+    "hand_interaction",
+    "departure_track",
+    "confirmed_transfer",
+})
+
 
 def _text(observation: Mapping[str, Any], field: str, *, nullable: bool = False):
     value = observation.get(field)
@@ -104,7 +112,19 @@ def map_observation(observation: Mapping[str, Any]) -> dict:
     if event_type in LOCATION_REQUIRED and location_id is None:
         raise MappingError(f"location_id is required for {event_type}")
 
-    evidence_ref = _text(obs, "evidence_ref", nullable=True)
+    if kind == "absent":
+        if obs.get("missed_detection") is True:
+            raise MappingError("missed_detection cannot be mapped to removed")
+        removal_basis = obs.get("removal_basis")
+        if removal_basis is not None:
+            if not isinstance(removal_basis, str) or removal_basis not in ALLOWED_REMOVAL_BASES:
+                raise MappingError(
+                    f"removal_basis must be one of {sorted(ALLOWED_REMOVAL_BASES)}, "
+                    f"got {removal_basis!r}"
+                )
+        evidence_ref = _text(obs, "evidence_ref")
+    else:
+        evidence_ref = _text(obs, "evidence_ref", nullable=True)
 
     return {
         "schema_version": "0.1",
