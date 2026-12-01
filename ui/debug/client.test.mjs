@@ -296,7 +296,7 @@ describe("StubQueryClient presets", () => {
     assert.equal(r1.claims[0].evidence_ref, "cam1/001.jpg");
     assert.equal(r1.claims[1].event_type, "occluded");
     assert.equal(r1.claims[1].evidence_ref, "cam1/002.jpg");
-    assert.deepEqual(r1.unknowns, ["key 在 desk 被遮挡，当前位置未知"]);
+    assert.deepEqual(r1.unknowns, ["08:20 被遮挡后当前位置未知", "当前位置未知"]);
 
     const r2 = await stub.query({
       question: STUB_SCENARIOS[1].sampleQuestion,
