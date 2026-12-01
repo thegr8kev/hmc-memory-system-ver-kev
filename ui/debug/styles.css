@@ -781,6 +781,21 @@ body {
   color: #0f172a;
 }
 
+.evidence-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: #0369a1;
+  word-break: break-all;
+}
+
 .empty-box {
   padding: 14px 16px;
   border-radius: var(--radius-md);

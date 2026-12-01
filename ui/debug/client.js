@@ -12,6 +12,7 @@
  *     event_type?: string,
  *     occurred_at?: string | null,
  *     source_type?: "visual" | "user_report" | "system", // optional; never inferred
+ *     evidence_ref?: string, // optional; never fabricated
  *     profile_item_id?: string
  *   }>,
  *   unknowns: string[],
@@ -50,6 +51,14 @@ export function hasExplicitSourceType(claim) {
 }
 
 /**
+ * Checks whether a claim explicitly carries a non-empty `evidence_ref`.
+ * Per M1-U2 requirements, evidence_ref must NEVER be fabricated when omitted or null.
+ */
+export function hasExplicitEvidenceRef(claim) {
+  return Boolean(claim && typeof claim.evidence_ref === "string" && claim.evidence_ref.trim().length > 0);
+}
+
+/**
  * Normalizes and validates an A0 v0.2 response object without inventing omitted fields.
  */
 export function normalizeA0Response(raw) {
@@ -75,6 +84,10 @@ export function normalizeA0Response(raw) {
     if (hasExplicitSourceType(item)) {
       claim.source_type = item.source_type.trim();
     }
+    // Preserve evidence_ref ONLY if explicitly provided by the response.
+    if (hasExplicitEvidenceRef(item)) {
+      claim.evidence_ref = item.evidence_ref.trim();
+    }
     return claim;
   }) : [];
 
@@ -99,6 +112,91 @@ export function normalizeA0Response(raw) {
  * explicitly includes `source_type` to verify conditional rendering.
  */
 export const STUB_SCENARIOS = Object.freeze([
+  {
+    id: "m1_vision_occluded",
+    title: "M1 单机位 · 桌面遮挡后位置未知",
+    badgeStatus: "partial",
+    goldenRef: "V1-Q1",
+    sampleQuestion: "我的钥匙现在在哪？",
+    scope: { household_id: "H-V1", user_id: "U-V1" },
+    knowledge_as_of: "2026-11-28T08:30:00+08:00",
+    response: {
+      answer_status: "partial",
+      claims: [
+        {
+          source_event_ids: ["V1-OBS1"],
+          object_id: "key",
+          location_id: "desk",
+          event_type: "first_seen",
+          occurred_at: "2026-11-28T08:10:00+08:00",
+          source_type: "visual",
+          evidence_ref: "cam1/001.jpg",
+        },
+        {
+          source_event_ids: ["V1-OBS2"],
+          object_id: "key",
+          location_id: "desk",
+          event_type: "occluded",
+          occurred_at: "2026-11-28T08:20:00+08:00",
+          source_type: "visual",
+          evidence_ref: "cam1/002.jpg",
+        },
+      ],
+      unknowns: ["key 在 desk 被遮挡，当前位置未知"],
+      memory_revision: 2,
+    },
+  },
+  {
+    id: "m1_vision_late_and_verbal",
+    title: "M1 单机位 · 口述无时间 + 晚到观察",
+    badgeStatus: "partial",
+    goldenRef: "V1-Q3",
+    sampleQuestion: "帮我找一下钥匙放哪儿了",
+    scope: { household_id: "H-V1", user_id: "U-V1" },
+    knowledge_as_of: "2026-11-28T09:05:00+08:00",
+    response: {
+      answer_status: "partial",
+      claims: [
+        {
+          source_event_ids: ["V1-OBS1"],
+          object_id: "key",
+          location_id: "desk",
+          event_type: "first_seen",
+          occurred_at: "2026-11-28T08:10:00+08:00",
+          source_type: "visual",
+          evidence_ref: "cam1/001.jpg",
+        },
+        {
+          source_event_ids: ["V1-OBS2"],
+          object_id: "key",
+          location_id: "desk",
+          event_type: "occluded",
+          occurred_at: "2026-11-28T08:20:00+08:00",
+          source_type: "visual",
+          evidence_ref: "cam1/002.jpg",
+        },
+        {
+          source_event_ids: ["V1-OBS3"],
+          object_id: "key",
+          location_id: "drawer",
+          event_type: "placed",
+          occurred_at: null,
+          source_type: "user_report",
+        },
+        {
+          source_event_ids: ["V1-OBS4"],
+          object_id: "key",
+          location_id: "counter",
+          event_type: "first_seen",
+          occurred_at: "2026-11-28T08:05:00+08:00",
+          source_type: "visual",
+          evidence_ref: "cam2/001.jpg",
+        },
+      ],
+      unknowns: ["未见放入 drawer 的视觉确认", "口述与视觉未对齐"],
+      memory_revision: 4,
+    },
+  },
   {
     id: "partial_conflict",
     title: "部分线索 · 遮挡与口述未对齐",
@@ -451,7 +549,45 @@ export class StubQueryClient {
 }
 
 /**
- * Ready-to-swap HTTP query client for connecting a real A0 v0.2 backend later.
+ * Probes the local query backend health endpoint without throwing uncaught errors.
+ * Returns the parsed JSON health object on HTTP 2xx, or `null` on timeout / 404 / disconnect.
+ */
+export async function probeHealth(
+  healthUrl = "/api/health",
+  { fetchImpl = globalThis.fetch?.bind(globalThis), timeoutMs = 800 } = {}
+) {
+  if (typeof fetchImpl !== "function") {
+    return null;
+  }
+
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  let timerId = null;
+
+  try {
+    if (controller && timeoutMs > 0) {
+      timerId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    const response = await fetchImpl(healthUrl, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller?.signal,
+    });
+    if (!response || !response.ok) {
+      return null;
+    }
+    const data = await response.json();
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  } finally {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+    }
+  }
+}
+
+/**
+ * Ready-to-swap HTTP query client for connecting a real A0 v0.2 backend.
  * Swap in via `clientRegistry.setClient(new HttpQueryClient({ endpoint: "/api/query" }))`.
  */
 export class HttpQueryClient {
@@ -467,6 +603,13 @@ export class HttpQueryClient {
   }
 
   async query(request = {}, options = {}) {
+    if (options.simulateServiceUnavailable || request.simulateServiceUnavailable) {
+      throw new ServiceUnavailableError(
+        "查询服务当前不可用（模拟 503 Service Unavailable），未能连接到记忆查询后端。",
+        { code: "SERVICE_UNAVAILABLE", status: 503 }
+      );
+    }
+
     if (typeof this.fetchImpl !== "function") {
       throw new ServiceUnavailableError("当前运行环境不支持 fetch，无法访问查询服务。", {
         code: "FETCH_UNAVAILABLE",
@@ -477,10 +620,10 @@ export class HttpQueryClient {
     const payload = {
       intent: request.intent || "locate",
       question: request.question || "",
-      scope: request.scope || undefined,
-      knowledge_as_of: request.knowledge_as_of || undefined,
-      object_id: request.object_id || undefined,
     };
+    if (request.scope !== undefined) payload.scope = request.scope;
+    if (request.knowledge_as_of !== undefined) payload.knowledge_as_of = request.knowledge_as_of;
+    if (request.object_id !== undefined) payload.object_id = request.object_id;
 
     let response;
     try {
@@ -508,7 +651,21 @@ export class HttpQueryClient {
     }
 
     if (!response.ok) {
-      throw new Error(`查询请求失败（HTTP ${response.status}）`);
+      let detail = "";
+      try {
+        const errBody = await response.json();
+        const msg = errBody?.error?.message ?? errBody?.message;
+        if (typeof msg === "string" && msg.trim()) {
+          detail = msg.trim();
+        }
+      } catch {
+        // Ignore non-JSON error payloads
+      }
+      throw new Error(
+        detail
+          ? `查询请求失败（HTTP ${response.status}）：${detail}`
+          : `查询请求失败（HTTP ${response.status}）`
+      );
     }
 
     const raw = await response.json();

@@ -4,7 +4,9 @@ import {
   ServiceUnavailableError,
   StubQueryClient,
   createQueryClientRegistry,
+  hasExplicitEvidenceRef,
   hasExplicitSourceType,
+  probeHealth,
 } from "./client.js";
 
 const STATUS_META = {
@@ -124,6 +126,11 @@ export function initDebugApp() {
     els.activeClientText.textContent = isHttp
       ? `${client.name} · ${client.endpoint}`
       : `${client.name} · A0 v0.2 模拟桩`;
+    els.clientModeSelect.value = isHttp ? "http" : "stub";
+    if (isHttp && client.endpoint) {
+      els.httpEndpointInput.value = client.endpoint;
+    }
+    syncClientConfigFields();
   }
 
   function syncClientConfigFields() {
@@ -171,8 +178,9 @@ export function initDebugApp() {
     const claims = response.claims || [];
 
     const explicitSourceCount = claims.filter(hasExplicitSourceType).length;
+    const explicitEvidenceRefCount = claims.filter(hasExplicitEvidenceRef).length;
     if (claims.length === 0) {
-      els.sourcePolicyNote.textContent = "仅当响应显式包含 source_type 时展示来源类型";
+      els.sourcePolicyNote.textContent = "仅当响应显式包含 source_type / evidence_ref 时展示";
       const empty = document.createElement("div");
       empty.className = "empty-box";
       empty.textContent =
@@ -181,10 +189,17 @@ export function initDebugApp() {
       return;
     }
 
+    const policyParts = [];
+    if (explicitSourceCount > 0) {
+      policyParts.push(`source_type ${explicitSourceCount}/${claims.length}`);
+    }
+    if (explicitEvidenceRefCount > 0) {
+      policyParts.push(`evidence_ref ${explicitEvidenceRefCount}/${claims.length}`);
+    }
     els.sourcePolicyNote.textContent =
-      explicitSourceCount > 0
-        ? `当前响应有 ${explicitSourceCount}/${claims.length} 条证据显式提供 source_type`
-        : "当前响应未提供 source_type，已隐藏来源类型字段";
+      policyParts.length > 0
+        ? `当前响应显式提供：${policyParts.join(" · ")}`
+        : "当前响应未提供 source_type / evidence_ref，已隐藏可选元数据";
 
     for (const claim of claims) {
       const card = document.createElement("article");
@@ -274,7 +289,21 @@ export function initDebugApp() {
 
       fieldsGrid.append(timeField, evidenceField);
 
-      // Optional Field 3: Source type detail row ONLY when explicitly provided
+      // Optional Field 3: Evidence file reference ONLY when explicitly provided
+      if (hasExplicitEvidenceRef(claim)) {
+        const refField = document.createElement("div");
+        refField.className = "claim-field";
+        const refLabel = document.createElement("span");
+        refLabel.className = "claim-field-label";
+        refLabel.textContent = "证据画面/引用 (evidence_ref)";
+        const refVal = document.createElement("span");
+        refVal.className = "evidence-ref-chip";
+        refVal.textContent = claim.evidence_ref;
+        refField.append(refLabel, refVal);
+        fieldsGrid.append(refField);
+      }
+
+      // Optional Field 4: Source type detail row ONLY when explicitly provided
       if (hasExplicitSourceType(claim)) {
         const srcField = document.createElement("div");
         srcField.className = "claim-field";
@@ -472,7 +501,14 @@ export function initDebugApp() {
   // Wire up events
   registry.subscribe(updateClientBadge);
   updateClientBadge(registry.getClient());
-  syncClientConfigFields();
+
+  const initialScenario = STUB_SCENARIOS[0];
+  if (initialScenario) {
+    els.questionInput.value = initialScenario.sampleQuestion;
+    els.householdInput.value = initialScenario.scope.household_id;
+    els.userInput.value = initialScenario.scope.user_id;
+    els.cutoffInput.value = initialScenario.knowledge_as_of;
+  }
   renderPresets();
 
   els.toggleClientPanelBtn.addEventListener("click", () => {
@@ -494,10 +530,17 @@ export function initDebugApp() {
     els.toggleClientPanelBtn.setAttribute("aria-expanded", "false");
   });
 
-  els.questionInput.addEventListener("input", () => {
-    activeScenarioId = null;
-    renderPresets();
-  });
+  function clearActiveScenario() {
+    if (activeScenarioId !== null) {
+      activeScenarioId = null;
+      renderPresets();
+    }
+  }
+
+  els.questionInput.addEventListener("input", clearActiveScenario);
+  els.householdInput.addEventListener("input", clearActiveScenario);
+  els.userInput.addEventListener("input", clearActiveScenario);
+  els.cutoffInput.addEventListener("input", clearActiveScenario);
 
   els.queryForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -518,13 +561,35 @@ export function initDebugApp() {
     getClient: () => registry.getClient(),
     setClient: (client) => registry.setClient(client),
     runQuery,
+    probeHealth,
     StubQueryClient,
     HttpQueryClient,
     ServiceUnavailableError,
   };
 
-  // Run initial default query on load
-  runQuery({ scenarioId: activeScenarioId });
+  async function bootstrapClientAndQuery() {
+    const search = typeof window !== "undefined" && window.location ? window.location.search : "";
+    const params = new URLSearchParams(search);
+    const modeParam = (params.get("mode") || "").trim().toLowerCase();
+    const endpointParam = (params.get("endpoint") || "").trim();
+
+    if (modeParam === "stub") {
+      registry.setClient(new StubQueryClient());
+    } else if (modeParam === "http") {
+      const endpoint = endpointParam || els.httpEndpointInput.value.trim() || "/api/query";
+      registry.setClient(new HttpQueryClient({ endpoint }));
+    } else {
+      const health = await probeHealth("/api/health");
+      if (health && health.ok === true) {
+        registry.setClient(new HttpQueryClient({ endpoint: "/api/query" }));
+      }
+    }
+
+    await runQuery({ scenarioId: activeScenarioId });
+  }
+
+  // Probe local backend (unless overridden by URL query params) and run initial default query
+  bootstrapClientAndQuery();
 }
 
 if (typeof document !== "undefined") {

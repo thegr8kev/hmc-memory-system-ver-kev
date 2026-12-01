@@ -40,9 +40,9 @@
             <label for="httpEndpointInput">真实接口地址（POST JSON）</label>
             <input
               id="httpEndpointInput"
-              type="url"
-              placeholder="http://127.0.0.1:8000/api/query"
-              value="http://127.0.0.1:8000/api/query"
+              type="text"
+              placeholder="/api/query 或 http://127.0.0.1:8765/api/query"
+              value="/api/query"
             />
           </div>
           <div class="config-actions">
@@ -66,8 +66,8 @@
                   id="questionInput"
                   name="question"
                   type="text"
-                  placeholder="例如：我的钥匙放哪儿了？ / 厨房里的钥匙在哪里？ / 我的眼镜在哪？"
-                  value="我的钥匙放哪儿了？"
+                  placeholder="例如：我的钥匙现在在哪？ / 厨房里的钥匙在哪里？ / 我的眼镜在哪？"
+                  value="我的钥匙现在在哪？"
                 />
                 <button type="submit" class="btn-primary" id="submitBtn">执行查询</button>
               </div>
@@ -76,15 +76,15 @@
                 <div class="inline-meta-inputs">
                   <label class="mini-field">
                     <span>household_id</span>
-                    <input id="householdInput" type="text" value="H1" />
+                    <input id="householdInput" type="text" value="H-V1" />
                   </label>
                   <label class="mini-field">
                     <span>user_id</span>
-                    <input id="userInput" type="text" value="U1" />
+                    <input id="userInput" type="text" value="U-V1" />
                   </label>
                   <label class="mini-field mini-field-wide">
                     <span>knowledge_as_of</span>
-                    <input id="cutoffInput" type="text" value="2026-11-28T09:05:00+08:00" />
+                    <input id="cutoffInput" type="text" value="2026-11-28T08:30:00+08:00" />
                   </label>
                 </div>
 
@@ -143,7 +143,7 @@
               <div class="section-header">
                 <h3>位置与观察证据 <span class="mono muted">(claims)</span></h3>
                 <span class="source-policy-note" id="sourcePolicyNote">
-                  仅当响应显式包含 source_type 时展示来源类型
+                  仅当响应显式包含 source_type / evidence_ref 时展示
                 </span>
               </div>
               <div id="claimsContainer" class="claims-list"></div>
