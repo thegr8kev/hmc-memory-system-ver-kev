@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>M1-U 找物问答调试页 · A0 v0.2</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <span class="brand-badge">M1-U</span>
+          <div>
+            <h1>找物问答调试页</h1>
+            <p class="subtitle">基于 A0 v0.2 结构化契约（answer_status / claims / unknowns）· 可替换查询客户端</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <div class="client-pill" id="activeClientBadge" title="当前查询客户端实例">
+            <span class="dot"></span>
+            <span id="activeClientText">StubQueryClient · 模拟桩</span>
+          </div>
+          <button type="button" class="btn-ghost" id="toggleClientPanelBtn" aria-expanded="false" aria-controls="clientConfigPanel">
+            客户端配置
+          </button>
+        </div>
+      </header>
+
+      <section class="client-config-panel hidden" id="clientConfigPanel" aria-label="查询客户端配置">
+        <div class="config-grid">
+          <div class="config-field">
+            <label for="clientModeSelect">查询客户端模式</label>
+            <select id="clientModeSelect">
+              <option value="stub">StubQueryClient（本地 A0 v0.2 模拟桩）</option>
+              <option value="http">HttpQueryClient（真实 HTTP 后端接口）</option>
+            </select>
+          </div>
+          <div class="config-field" id="httpEndpointGroup">
+            <label for="httpEndpointInput">真实接口地址（POST JSON）</label>
+            <input
+              id="httpEndpointInput"
+              type="text"
+              placeholder="/api/query 或 http://127.0.0.1:8765/api/query"
+              value="/api/query"
+            />
+          </div>
+          <div class="config-actions">
+            <button type="button" class="btn-secondary" id="applyClientBtn">应用客户端</button>
+          </div>
+        </div>
+        <p class="config-hint">
+          页面始终通过 <code>QueryClient.query(request)</code> 取数，也可在控制台调用
+          <code>window.__M1U_DEBUG__.setClient(customClient)</code> 动态替换客户端。
+        </p>
+      </section>
+
+      <main class="main-layout">
+        <!-- Left / Primary Workspace -->
+        <div class="primary-column">
+          <section class="card query-card" aria-label="问句输入区">
+            <form id="queryForm" class="query-form" autocomplete="off">
+              <label for="questionInput" class="field-label">找物问句</label>
+              <div class="query-input-row">
+                <input
+                  id="questionInput"
+                  name="question"
+                  type="text"
+                  placeholder="例如：我的钥匙现在在哪？ / 厨房里的钥匙在哪里？ / 我的眼镜在哪？"
+                  value="我的钥匙现在在哪？"
+                />
+                <button type="submit" class="btn-primary" id="submitBtn">执行查询</button>
+              </div>
+
+              <div class="query-controls-row">
+                <div class="inline-meta-inputs">
+                  <label class="mini-field">
+                    <span>household_id</span>
+                    <input id="householdInput" type="text" value="H-V1" />
+                  </label>
+                  <label class="mini-field">
+                    <span>user_id</span>
+                    <input id="userInput" type="text" value="U-V1" />
+                  </label>
+                  <label class="mini-field mini-field-wide">
+                    <span>knowledge_as_of</span>
+                    <input id="cutoffInput" type="text" value="2026-11-28T08:30:00+08:00" />
+                  </label>
+                </div>
+
+                <label class="toggle-chip" title="模拟后端服务返回 503 或断连，用于调试服务不可用展示">
+                  <input type="checkbox" id="simulateUnavailableToggle" />
+                  <span>模拟服务不可用 (503)</span>
+                </label>
+              </div>
+            </form>
+
+            <div class="presets-block">
+              <div class="presets-header">
+                <span class="presets-title">快速调试场景（覆盖 5 种 answer_status 与显式来源类型）</span>
+              </div>
+              <div class="preset-list" id="presetList" role="list"></div>
+            </div>
+          </section>
+
+          <!-- Service Unavailable Banner (shown for answer_status=unavailable OR client transport error) -->
+          <section
+            id="unavailableBanner"
+            class="unavailable-banner hidden"
+            role="alert"
+            aria-live="assertive"
+          >
+            <div class="unavailable-icon" aria-hidden="true">!</div>
+            <div class="unavailable-content">
+              <div class="unavailable-title-row">
+                <h2 id="unavailableTitle">服务不可用</h2>
+                <span class="status-code-chip" id="unavailableCode">unavailable</span>
+              </div>
+              <p id="unavailableMessage"></p>
+            </div>
+          </section>
+
+          <!-- Structured Result Inspector -->
+          <section class="card result-card" id="resultCard" aria-label="查询结果">
+            <div class="result-header">
+              <div class="status-cluster">
+                <span class="status-pill" id="statusPill" data-status="partial">partial</span>
+                <div>
+                  <div class="status-heading" id="statusLabel">部分线索（存在未确认项）</div>
+                  <div class="status-question" id="echoQuestion">问句：—</div>
+                </div>
+              </div>
+              <div class="result-meta-chips">
+                <span class="meta-chip" id="claimCountChip">证据 0 条</span>
+                <span class="meta-chip" id="unknownCountChip">不确定 0 条</span>
+                <span class="meta-chip mono" id="revisionChip">rev: —</span>
+                <span class="meta-chip mono" id="latencyChip">— ms</span>
+              </div>
+            </div>
+
+            <!-- Claims Section -->
+            <div class="section-block">
+              <div class="section-header">
+                <h3>位置与观察证据 <span class="mono muted">(claims)</span></h3>
+                <span class="source-policy-note" id="sourcePolicyNote">
+                  仅当响应显式包含 source_type / evidence_ref 时展示
+                </span>
+              </div>
+              <div id="claimsContainer" class="claims-list"></div>
+            </div>
+
+            <!-- Unknowns Section -->
+            <div class="section-block">
+              <div class="section-header">
+                <h3>不确定原因 <span class="mono muted">(unknowns)</span></h3>
+              </div>
+              <div id="unknownsContainer" class="unknowns-box"></div>
+            </div>
+
+            <!-- Raw A0 v0.2 JSON Payload -->
+            <details class="raw-json-details" id="rawJsonDetails">
+              <summary>查看原始 A0 v0.2 响应 JSON</summary>
+              <pre id="rawJsonOutput" class="raw-json-pre"></pre>
+            </details>
+          </section>
+        </div>
+
+        <!-- Right / Secondary Column: History & Status Legend -->
+        <aside class="side-column">
+          <section class="card side-card" aria-label="状态语义对照">
+            <h2 class="side-title">A0 v0.2 状态说明</h2>
+            <ul class="legend-list">
+              <li>
+                <span class="status-pill status-pill-sm" data-status="supported">supported</span>
+                <span>证据充分，无冲突或遮挡缺口</span>
+              </li>
+              <li>
+                <span class="status-pill status-pill-sm" data-status="partial">partial</span>
+                <span>存在历史或部分线索，但当前位置仍有未确认原因</span>
+              </li>
+              <li>
+                <span class="status-pill status-pill-sm" data-status="unknown">unknown</span>
+                <span>从未见过、时段内无记录或记录已删除</span>
+              </li>
+              <li>
+                <span class="status-pill status-pill-sm" data-status="clarify">clarify</span>
+                <span>问句缺少物品实例或查询意图不明确</span>
+              </li>
+              <li>
+                <span class="status-pill status-pill-sm" data-status="unavailable">unavailable</span>
+                <span>视觉设备离线或查询服务不可用</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="card side-card" aria-label="查询历史">
+            <div class="side-header-row">
+              <h2 class="side-title">最近调试记录</h2>
+              <button type="button" class="btn-link" id="clearHistoryBtn">清空</button>
+            </div>
+            <div id="historyList" class="history-list"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
