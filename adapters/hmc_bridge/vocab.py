@@ -10,6 +10,9 @@ from typing import Any
 HMC_TO_CANONICAL_OBJECT: dict[str, str] = {
     "keys": "key",
     "key": "key",
+    "house_key": "key",
+    "car_key": "key",
+    "spare_key": "key",
     "glasses_case": "glasses",
     "glasses": "glasses",
     "medicine_box": "medicine_box",
@@ -21,6 +24,7 @@ HMC_TO_CANONICAL_OBJECT: dict[str, str] = {
     "mobile_phone": "phone",
     "cup": "cup",
     "mug": "cup",
+    "charger": "charger",
 }
 
 # Reverse mapping from canonical A0 object IDs to preferred HMC class names.
@@ -32,6 +36,7 @@ CANONICAL_TO_HMC_OBJECT: dict[str, str] = {
     "wallet": "wallet",
     "phone": "phone",
     "cup": "cup",
+    "charger": "charger",
 }
 
 # Default elder-friendly Chinese labels for canonical object IDs.
@@ -43,13 +48,21 @@ DEFAULT_OBJECT_LABELS: dict[str, str] = {
     "wallet": "钱包",
     "phone": "手机",
     "cup": "水杯",
+    "charger": "充电器",
 }
 
 # Default elder-friendly Chinese labels for HMC / A0 slot IDs.
 DEFAULT_SLOT_LABELS: dict[str, str] = {
     "entry.cabinet.top": "玄关柜台面",
     "living.coffee.top": "客厅茶几",
+    "living.sofa.left": "客厅沙发左侧",
+    "living.sofa.right": "客厅沙发右侧",
     "dining.table.top": "餐桌",
+    "bedroom.nightstand.top": "卧室床头柜",
+    "entrance": "玄关",
+    "coffee_table": "茶几",
+    "sofa": "沙发",
+    "table": "餐桌",
     "desk": "书桌",
     "drawer": "抽屉",
     "counter": "台面",

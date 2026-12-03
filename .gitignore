@@ -1,3 +1,15 @@
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.token
 benchmark/results/

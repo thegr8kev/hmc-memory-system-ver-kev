@@ -38,6 +38,7 @@ HMC_VISUAL_ACTIONS = frozenset({
 LOCATION_OPTIONAL_ACTIONS = frozenset({
     "removed",
     "occluded",
+    "unseparated",
     "device_unavailable",
 })
 
@@ -160,7 +161,7 @@ class HmcBridgeAdapter:
         slot_id: str | None = None,
         ts: str | None = None,
         recorded_at: str | None = None,
-        instance_id: int = 1,
+        instance_id: int | None = None,
         evidence_path: str | None = None,
         bbox: Sequence[float] | None = None,
         score: float | None = None,
@@ -228,7 +229,7 @@ class HmcBridgeAdapter:
             "supersedes": None,
             "correction": None,
         }
-        if instance_id is not None and instance_id != 1:
+        if instance_id is not None:
             event["instance_id"] = instance_id
 
         meta = {
@@ -236,7 +237,7 @@ class HmcBridgeAdapter:
             "raw_cls": cls,
             "canonical_object_id": object_id,
             "hmc_action": action_clean,
-            "instance_id": instance_id,
+            "instance_id": 1 if instance_id is None else instance_id,
             "bbox": list(bbox) if bbox is not None else None,
             "score": score,
             "track_id": track_id,
@@ -255,7 +256,7 @@ class HmcBridgeAdapter:
         slot_id: str | None = None,
         ts: str | None = None,
         recorded_at: str | None = None,
-        instance_id: int = 1,
+        instance_id: int | None = None,
         evidence_path: str | None = None,
         bbox: Sequence[float] | None = None,
         score: float | None = None,
@@ -288,12 +289,13 @@ class HmcBridgeAdapter:
         slot_id: str | None = None,
         ts: str | None = None,
         recorded_at: str | None = None,
-        instance_id: int = 1,
+        instance_id: int | None = None,
         evidence_path: str | None = None,
         bbox: Sequence[float] | None = None,
         score: float | None = None,
         track_id: str | int | None = None,
         removal_basis: str | None = None,
+        expected_epoch: int | None = None,
     ) -> dict[str, Any]:
         """Map and ingest an HMC visual/system event, storing sidecar metadata."""
         event, meta = self._build_visual_event_and_meta(
@@ -310,9 +312,9 @@ class HmcBridgeAdapter:
             track_id=track_id,
             removal_basis=removal_basis,
         )
-        self.evidence_metadata[event["event_id"]] = meta
 
         if event["event_type"] == "unseparated" and not self.engine_supports_unseparated():
+            self.evidence_metadata[event["event_id"]] = meta
             return {
                 "ingested": False,
                 "reason": "engine_unsupported_event_type",
@@ -321,7 +323,13 @@ class HmcBridgeAdapter:
                 "evidence_metadata": dict(meta),
             }
 
-        receipt = self.engine.ingest(self.scope, event)
+        if expected_epoch is not None:
+            receipt = self.engine.ingest(
+                self.scope, event, expected_epoch=expected_epoch
+            )
+        else:
+            receipt = self.engine.ingest(self.scope, event)
+        self.evidence_metadata[event["event_id"]] = meta
         return {
             "ingested": True,
             "event": event,
@@ -340,10 +348,11 @@ class HmcBridgeAdapter:
         occurred_at: str | None = None,
         event_type: str = "reported",
         evidence_path: str | None = None,
-        instance_id: int = 1,
+        instance_id: int | None = None,
         raw_utterance: str | None = None,
         is_medication_intake: bool = False,
         self_report: bool = True,
+        expected_epoch: int | None = None,
     ) -> dict[str, Any]:
         """Ingest a user speech report only after explicit readback confirmation."""
         event_id_clean = _require_text(event_id, "event_id")
@@ -407,16 +416,21 @@ class HmcBridgeAdapter:
             "supersedes": None,
             "correction": None,
         }
-        if instance_id is not None and instance_id != 1:
+        if instance_id is not None:
             event["instance_id"] = instance_id
 
-        receipt = self.engine.ingest(self.scope, event)
+        if expected_epoch is not None:
+            receipt = self.engine.ingest(
+                self.scope, event, expected_epoch=expected_epoch
+            )
+        else:
+            receipt = self.engine.ingest(self.scope, event)
         self.evidence_metadata[event_id_clean] = {
             "event_id": event_id_clean,
             "raw_cls": cls,
             "canonical_object_id": object_id,
             "hmc_action": event_type,
-            "instance_id": instance_id,
+            "instance_id": 1 if instance_id is None else instance_id,
             "agreed": True,
             "self_report": bool(self_report),
             "is_medication_intake": bool(is_medication_intake),
@@ -425,6 +439,72 @@ class HmcBridgeAdapter:
             "evidence_status": evidence_status,
         }
         return {"ingested": True, "event": event, "receipt": receipt}
+
+    def query(
+        self,
+        cls: str | None = None,
+        *,
+        intent: str = "locate",
+        instance_id: int | None = None,
+        knowledge_as_of: str | None = None,
+        event_time_range: Mapping[str, Any] | None = None,
+        context_time: str | None = None,
+        scope: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Query MemoryEngine with HMC vocabulary, timestamp, and instance_id support."""
+        target_scope = self.scope if scope is None else dict(scope)
+        request: dict[str, Any] = {"intent": intent}
+        if cls is not None:
+            request["object_id"] = self._resolve_object_id(cls, required=True)
+        if instance_id is not None:
+            request["instance_id"] = instance_id
+        try:
+            if knowledge_as_of is not None:
+                request["knowledge_as_of"] = normalize_hmc_timestamp(knowledge_as_of)
+            if context_time is not None:
+                request["context_time"] = normalize_hmc_timestamp(context_time)
+            if event_time_range is not None:
+                normalized_range: dict[str, str | None] = {}
+                for bound in ("start", "end"):
+                    if bound in event_time_range:
+                        normalized_range[bound] = normalize_hmc_timestamp(
+                            event_time_range[bound]
+                        )
+                request["event_time_range"] = normalized_range
+        except ValueError as exc:
+            raise HmcBridgeError(str(exc)) from exc
+        return self.engine.query(target_scope, request)
+
+    def get_clear_epoch(self, scope: Mapping[str, Any] | None = None) -> int:
+        """Return the current clear_epoch for this adapter's scope (or an explicit scope)."""
+        target_scope = self.scope if scope is None else dict(scope)
+        return self.engine.get_clear_epoch(target_scope)
+
+    def clear_scope(self, scope: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """Clear all records/projections in scope and advance its clear_epoch (G-08)."""
+        target_scope = self.scope if scope is None else dict(scope)
+        outcome = self.engine.clear_scope(target_scope)
+        if (
+            target_scope.get("household_id") == self.scope["household_id"]
+            and target_scope.get("user_id") == self.scope["user_id"]
+        ):
+            self.evidence_metadata.clear()
+        return outcome
+
+    def forget(
+        self,
+        cls: str,
+        *,
+        instance_id: int | None = None,
+        scope: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Selectively forget an object (or a single instance_id) in MemoryEngine."""
+        target_scope = self.scope if scope is None else dict(scope)
+        object_id = self._resolve_object_id(cls, required=True)
+        selector: dict[str, Any] = {"object_id": object_id}
+        if instance_id is not None:
+            selector["instance_id"] = instance_id
+        return self.engine.forget(target_scope, selector)
 
 
 def _collect_usable_evidence_refs(
@@ -478,6 +558,8 @@ def _sanitize_unknown_note(
     if slot_labels:
         for slot_id, label in slot_labels.items():
             text = text.replace(slot_id, label)
+    if "尚未分开" in text:
+        return "同类物品尚未分离或区分，当前无法确认准确位置"
     if "被遮挡" in text:
         return "画面曾被遮挡，当前位置无法完全确认"
     if "被移走" in text:
@@ -542,13 +624,32 @@ def render_spoken_answer(
             uncertainty_notes.append(sanitized)
 
     if status == "supported":
-        primary = claims[0] if claims else {}
-        loc_name = slot_label(primary.get("location_id"), slot_labels)
-        when = _format_spoken_time(primary.get("occurred_at"))
-        if when:
-            spoken = f"{obj_name}在{loc_name}，最后一次是在{when}看到的{photo_hint}。"
+        distinct_instances = {
+            c.get("instance_id") for c in claims if c.get("instance_id") is not None
+        }
+        distinct_locs = [
+            slot_label(c.get("location_id"), slot_labels)
+            for c in claims
+            if c.get("location_id")
+        ]
+        unique_locs: list[str] = []
+        for loc in distinct_locs:
+            if loc not in unique_locs:
+                unique_locs.append(loc)
+        if len(claims) > 1 and (len(distinct_instances) > 1 or len(unique_locs) > 1):
+            joined = "、".join(unique_locs) if unique_locs else "多个位置"
+            spoken = (
+                f"目前看到有多件{obj_name}，分别在{joined}，"
+                f"您要找哪一件呢{photo_hint}？"
+            )
         else:
-            spoken = f"{obj_name}在{loc_name}{photo_hint}。"
+            primary = claims[0] if claims else {}
+            loc_name = slot_label(primary.get("location_id"), slot_labels)
+            when = _format_spoken_time(primary.get("occurred_at"))
+            if when:
+                spoken = f"{obj_name}在{loc_name}，最后一次是在{when}看到的{photo_hint}。"
+            else:
+                spoken = f"{obj_name}在{loc_name}{photo_hint}。"
     elif status == "partial":
         visual_obs = [
             c for c in claims if c.get("event_type") in {"first_seen", "placed"} and c.get("location_id")
@@ -564,13 +665,16 @@ def render_spoken_answer(
         )
 
         if unseparated_claims:
-            loc_name = slot_label(unseparated_claims[-1].get("location_id"), slot_labels)
-            spoken = (
-                f"在{loc_name}附近看到有不止一件相似的{obj_name}，"
-                f"暂时分不清是哪一件，建议您过去确认一下{photo_hint}。"
+            unsep_loc = unseparated_claims[-1].get("location_id") or (
+                visual_obs[-1].get("location_id") if visual_obs else None
             )
-            if "存在多个同类物品尚未区分" not in uncertainty_notes:
-                uncertainty_notes.append("存在多个同类物品尚未区分")
+            loc_name = slot_label(unsep_loc, slot_labels)
+            spoken = (
+                f"在{loc_name}附近看到{obj_name}尚未与周围物品分离，"
+                f"暂时分不清具体位置，建议您过去确认一下{photo_hint}。"
+            )
+            if "存在未分离或未区分的同类物品" not in uncertainty_notes:
+                uncertainty_notes.append("存在未分离或未区分的同类物品")
         elif has_conflict:
             vis_claim = visual_obs[-1] if visual_obs else (claims[0] if claims else {})
             rep_claim = report_claims[-1] if report_claims else (claims[-1] if len(claims) > 1 else {})

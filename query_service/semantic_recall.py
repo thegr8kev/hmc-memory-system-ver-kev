@@ -21,7 +21,19 @@ import re
 from typing import Any, Protocol
 
 OBJECT_VOCABULARY: dict[str, tuple[str, ...]] = {
-    "key": ("车钥匙", "门钥匙", "家门钥匙", "钥匙", "keys", "key"),
+    "key": (
+        "家用钥匙",
+        "大门钥匙",
+        "备用钥匙",
+        "家门钥匙",
+        "车钥匙",
+        "门钥匙",
+        "钥匙",
+        "house_key",
+        "car_key",
+        "keys",
+        "key",
+    ),
     "glasses": (
         "老花镜",
         "近视镜",
@@ -40,6 +52,7 @@ OBJECT_VOCABULARY: dict[str, tuple[str, ...]] = {
         "药箱",
         "药",
         "medicine_box",
+        "pill_box",
         "pillbox",
         "medicine",
         "pills",
@@ -64,6 +77,7 @@ OBJECT_VOCABULARY: dict[str, tuple[str, ...]] = {
         "phone",
     ),
     "cup": ("保温杯", "水杯", "茶杯", "杯子", "water_cup", "thermos", "mug", "cup"),
+    "charger": ("手机充电器", "充电器", "充电线", "charger"),
 }
 
 # Tier 2: Unambiguous ASR homophone / single-character typo dictionary.
