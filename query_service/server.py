@@ -10,12 +10,12 @@ import mimetypes
 from pathlib import Path
 import threading
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from memory_engine import MemoryEngine, ScopeError, ValidationError
 
 from .seed import seed_demo_data
-from .service import DEFAULT_SCOPE, QueryService
+from .service import DEFAULT_SCOPE, QueryService, _validate_scope
 
 SERVICE_NAME = "devlab-m1-query"
 CONTRACT_VERSION = "a0-v0.2"
@@ -129,7 +129,8 @@ class QueryRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
-        path = urlsplit(self.path).path
+        parsed = urlsplit(self.path)
+        path = parsed.path
         if path == "/api/health":
             service = self.server.ensure_service()
             self._send_json(
@@ -144,29 +145,48 @@ class QueryRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/aliases":
+            service = self.server.ensure_service()
+            params = parse_qs(parsed.query, keep_blank_values=True)
+            has_h = "household_id" in params
+            has_u = "user_id" in params
+            try:
+                if has_h or has_u:
+                    if not (has_h and has_u):
+                        raise ValidationError("Both household_id and user_id must be provided together")
+                    scope = _validate_scope(
+                        {
+                            "household_id": params["household_id"][0],
+                            "user_id": params["user_id"][0],
+                        }
+                    )
+                else:
+                    scope = service.default_scope
+                aliases = service.list_aliases(scope)
+            except (ValidationError, ScopeError, TypeError, ValueError) as exc:
+                self._send_error_json(HTTPStatus.BAD_REQUEST, "BAD_REQUEST", str(exc))
+                return
+            self._send_json(HTTPStatus.OK, {"scope": scope, "aliases": aliases})
+            return
+
         if path.startswith("/api/"):
             self._send_error_json(HTTPStatus.NOT_FOUND, "NOT_FOUND", f"Unknown API endpoint: {path}")
             return
 
         self._serve_static(path)
 
-    def do_POST(self) -> None:  # noqa: N802
-        path = urlsplit(self.path).path
-        if path != "/api/query":
-            self._send_error_json(HTTPStatus.NOT_FOUND, "NOT_FOUND", f"Unknown API endpoint: {path}")
-            return
-
+    def _read_json_body(self) -> tuple[bool, Any]:
         raw_length = self.headers.get("Content-Length")
         if raw_length is None:
             self._send_error_json(HTTPStatus.BAD_REQUEST, "BAD_REQUEST", "Missing Content-Length header")
-            return
+            return False, None
         try:
             content_length = int(raw_length)
             if content_length < 0:
                 raise ValueError("negative Content-Length")
         except ValueError:
             self._send_error_json(HTTPStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid Content-Length header")
-            return
+            return False, None
 
         raw_body = self.rfile.read(content_length)
         try:
@@ -174,6 +194,21 @@ class QueryRequestHandler(BaseHTTPRequestHandler):
             payload = json.loads(text)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             self._send_error_json(HTTPStatus.BAD_REQUEST, "BAD_REQUEST", f"Invalid JSON body: {exc}")
+            return False, None
+        return True, payload
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = urlsplit(self.path).path
+        if path not in ("/api/query", "/api/aliases"):
+            self._send_error_json(HTTPStatus.NOT_FOUND, "NOT_FOUND", f"Unknown API endpoint: {path}")
+            return
+
+        ok, payload = self._read_json_body()
+        if not ok:
+            return
+
+        if path == "/api/aliases":
+            self._handle_post_aliases(payload)
             return
 
         try:
@@ -184,6 +219,44 @@ class QueryRequestHandler(BaseHTTPRequestHandler):
             return
 
         self._send_json(HTTPStatus.OK, answer)
+
+    def _handle_post_aliases(self, payload: Any) -> None:
+        try:
+            if not isinstance(payload, dict):
+                raise ValidationError("alias payload must be a JSON object")
+            service = self.server.ensure_service()
+            action = payload.get("action")
+            if action not in ("add", "withdraw"):
+                raise ValidationError("action must be 'add' or 'withdraw'")
+            raw_scope = payload.get("scope")
+            scope = service.default_scope if raw_scope is None else _validate_scope(raw_scope)
+            alias = payload.get("alias")
+            if action == "add":
+                object_id = payload.get("object_id")
+                entry = service.add_alias(scope, alias, object_id)
+                body = {
+                    "ok": True,
+                    "action": "add",
+                    "scope": scope,
+                    "alias": entry["alias"],
+                    "object_id": entry["object_id"],
+                    "aliases": service.list_aliases(scope),
+                }
+            else:
+                removed = service.withdraw_alias(scope, alias)
+                body = {
+                    "ok": True,
+                    "action": "withdraw",
+                    "scope": scope,
+                    "alias": alias.strip(),
+                    "removed": removed,
+                    "aliases": service.list_aliases(scope),
+                }
+        except (ValidationError, ScopeError, TypeError, ValueError) as exc:
+            self._send_error_json(HTTPStatus.BAD_REQUEST, "BAD_REQUEST", str(exc))
+            return
+
+        self._send_json(HTTPStatus.OK, body)
 
     def _serve_static(self, raw_path: str) -> None:
         static_root = self.server.static_dir
