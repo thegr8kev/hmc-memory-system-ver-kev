@@ -22,6 +22,7 @@ EVENT_SOURCES = {
     "placed": {"visual", "user_report"},
     "removed": {"visual"},
     "occluded": {"visual"},
+    "unseparated": {"visual"},
     "reported": {"user_report"},
     "corrected": {"user_report"},
     "device_unavailable": {"system"},
@@ -40,6 +41,10 @@ class ConflictError(ValueError):
     """A scoped ID was reused with a different payload."""
 
 
+class StaleBatchError(ConflictError):
+    """Batch epoch precedes the scope's latest clear epoch."""
+
+
 class ForgottenRecordError(ValueError):
     """A deleted ID cannot be ingested again."""
 
@@ -55,6 +60,12 @@ def string(value, field, *, nullable=False):
         return None
     if not isinstance(value, str) or not value.strip():
         raise ValidationError(f"{field} must be a non-empty string")
+    return value
+
+
+def positive_int(value, field):
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValidationError(f"{field} must be a positive integer")
     return value
 
 
@@ -114,6 +125,11 @@ def normalize_event(event):
         raise ValidationError("source_type is invalid for event_type")
 
     result = dict(event)
+    if "instance_id" in event:
+        if event["instance_id"] is None:
+            result.pop("instance_id", None)
+        else:
+            result["instance_id"] = positive_int(event["instance_id"], "instance_id")
     for field in ("object_id", "location_id", "evidence_ref", "supersedes"):
         result[field] = string(event.get(field), field, nullable=True)
     if event_type not in {"device_unavailable", "corrected"} and result["object_id"] is None:

@@ -7,13 +7,13 @@ import json
 import sqlite3
 
 from .projection import (
-    effective_events, event_order, in_range, location_answer, object_state,
+    effective_events, event_instance_id, event_order, in_range, location_answer, object_state,
     preference_answer, result,
 )
 from .records import (
-    ConflictError, ForgottenRecordError, ScopeError, ValidationError, check_scope,
+    ConflictError, ForgottenRecordError, ScopeError, StaleBatchError, ValidationError, check_scope,
     event_range, fingerprint, json_text, mapping, normalize_event,
-    normalize_preference, scope_key, string, timestamp,
+    normalize_preference, positive_int, scope_key, string, timestamp,
 )
 
 
@@ -47,9 +47,29 @@ CREATE TABLE IF NOT EXISTS forgotten (
     digest TEXT NOT NULL,
     PRIMARY KEY (household_id, user_id, namespace, digest)
 );
+CREATE TABLE IF NOT EXISTS scope_epochs (
+    household_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    clear_epoch INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (household_id, user_id)
+);
 """
 
 SCOPE_SQL = "household_id = ? AND user_id = ?"
+
+
+def _instance_states(effective, retracted):
+    effective_by_inst = defaultdict(list)
+    retracted_by_inst = defaultdict(list)
+    for event in effective:
+        effective_by_inst[event_instance_id(event)].append(event)
+    for event in retracted:
+        retracted_by_inst[event_instance_id(event)].append(event)
+    inst_ids = sorted(effective_by_inst.keys() | retracted_by_inst.keys())
+    return {
+        inst_id: object_state(effective_by_inst[inst_id], retracted_by_inst[inst_id])
+        for inst_id in inst_ids
+    }
 
 
 class MemoryEngine:
@@ -105,32 +125,95 @@ class MemoryEngine:
             (*scope, namespace, fingerprint(record_id)),
         ).fetchone() is not None
 
+    def _get_clear_epoch(self, scope):
+        row = self._db.execute(
+            f"SELECT clear_epoch FROM scope_epochs WHERE {SCOPE_SQL}", scope
+        ).fetchone()
+        return int(row["clear_epoch"]) if row is not None else 0
+
+    def get_clear_epoch(self, scope):
+        scope = scope_key(scope)
+        with self._transaction():
+            return self._get_clear_epoch(scope)
+
+    def clear_scope(self, scope):
+        scope = scope_key(scope)
+        with self._transaction(write=True):
+            deleted = self._db.execute(
+                f"DELETE FROM records WHERE {SCOPE_SQL}", scope
+            ).rowcount
+            self._db.execute(
+                f"DELETE FROM projections WHERE {SCOPE_SQL}", scope
+            )
+            new_epoch = self._get_clear_epoch(scope) + 1
+            self._db.execute(
+                """INSERT INTO scope_epochs (household_id, user_id, clear_epoch)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(household_id, user_id) DO UPDATE SET clear_epoch = excluded.clear_epoch""",
+                (*scope, new_epoch),
+            )
+            return {"clear_epoch": new_epoch, "deleted_records": deleted}
+
     def _save_projection(self, scope, object_id, events):
         if not events:
             self._db.execute(
                 f"DELETE FROM projections WHERE {SCOPE_SQL} AND object_id = ?", (*scope, object_id)
             )
             return
-        state = object_state(*effective_events(events))
+        states = _instance_states(*effective_events(events))
+        if not states:
+            self._db.execute(
+                f"DELETE FROM projections WHERE {SCOPE_SQL} AND object_id = ?", (*scope, object_id)
+            )
+            return
+        if list(states.keys()) == [1]:
+            stored = states[1]
+        else:
+            stored = {"instances": {str(inst_id): state for inst_id, state in states.items()}}
         self._db.execute(
             """INSERT INTO projections VALUES (?, ?, ?, ?)
                ON CONFLICT(household_id, user_id, object_id) DO UPDATE SET state = excluded.state""",
-            (*scope, object_id, json_text(state)),
+            (*scope, object_id, json_text(stored)),
         )
 
-    def _load_projection(self, scope, object_id):
+    def _load_instances_projection(self, scope, object_id):
         row = self._db.execute(
             f"SELECT state FROM projections WHERE {SCOPE_SQL} AND object_id = ?", (*scope, object_id)
         ).fetchone()
-        return json.loads(row["state"]) if row is not None else object_state([], [])
+        if row is None:
+            return {}
+        raw = json.loads(row["state"])
+        if isinstance(raw, dict) and "instances" in raw and isinstance(raw["instances"], dict):
+            return {int(k): v for k, v in raw["instances"].items()}
+        return {1: raw}
 
-    def ingest(self, scope, event):
+    def _load_projection(self, scope, object_id, *, instance_id=None):
+        instances = self._load_instances_projection(scope, object_id)
+        if instance_id is not None:
+            return instances.get(instance_id, object_state([], []))
+        if not instances:
+            return object_state([], [])
+        if list(instances.keys()) == [1]:
+            return instances[1]
+        return {"instances": instances}
+
+    def ingest(self, scope, event, *, expected_epoch=None):
         """Identical retries return the original write receipt."""
         scope = scope_key(scope)
         event = mapping(event, "record")
         check_scope(scope, event)
+        if expected_epoch is not None and (
+            not isinstance(expected_epoch, int) or isinstance(expected_epoch, bool) or expected_epoch < 0
+        ):
+            raise ValidationError("expected_epoch must be a non-negative integer")
         kind = "preference" if "profile_item_id" in event and "event_id" not in event else "event"
         with self._transaction(write=True):
+            if expected_epoch is not None:
+                current_epoch = self._get_clear_epoch(scope)
+                if expected_epoch != current_epoch:
+                    raise StaleBatchError(
+                        f"expected_epoch {expected_epoch} does not match current clear_epoch {current_epoch}"
+                    )
             return self._append(scope, kind, event)
 
     def _append(self, scope, kind, payload):
@@ -175,8 +258,14 @@ class MemoryEngine:
         if kind == "event":
             if record["object_id"] != target["object_id"]:
                 raise ValidationError("a correction must use the target object's ID")
+            original = json.loads(target["payload"])
+            if (
+                record.get("instance_id") is not None
+                and original.get("instance_id") is not None
+                and record["instance_id"] != original["instance_id"]
+            ):
+                raise ValidationError("a correction must use the target instance_id")
             if record["correction"]["type"] == "amend":
-                original = json.loads(target["payload"])
                 if original["event_type"] in {"corrected", "device_unavailable"}:
                     raise ValidationError("only observations or reports can receive a location amendment")
 
@@ -195,7 +284,7 @@ class MemoryEngine:
 
         permitted = {
             "event_id", "type", "target_event_id", "recorded_at", "occurred_at", "location_id",
-            "evidence_ref", "object_id", "household_id", "user_id",
+            "evidence_ref", "object_id", "instance_id", "household_id", "user_id",
         }
         if correction.keys() - permitted:
             raise ValidationError("unexpected compact correction fields")
@@ -212,6 +301,10 @@ class MemoryEngine:
             target = json.loads(row["payload"])
             if correction.get("object_id", target["object_id"]) != target["object_id"]:
                 raise ValidationError("a correction must use the target object's ID")
+            if "instance_id" in correction and correction["instance_id"] is not None:
+                correction_inst = positive_int(correction["instance_id"], "instance_id")
+                if target.get("instance_id") is not None and correction_inst != target["instance_id"]:
+                    raise ValidationError("a correction must use the target instance_id")
             payload = {
                 "schema_version": "0.1", "scenario_id": target["scenario_id"],
                 "household_id": scope[0], "user_id": scope[1],
@@ -222,6 +315,8 @@ class MemoryEngine:
                 "supersedes": target_event_id,
                 "correction": {"type": correction.get("type"), "target_event_id": target_event_id},
             }
+            if target.get("instance_id") is not None:
+                payload["instance_id"] = target["instance_id"]
             return self._append(scope, "event", payload)
 
     def query(self, scope, request):
@@ -247,15 +342,22 @@ class MemoryEngine:
                 preferences = [json.loads(row["payload"]) for row in rows if row["kind"] == "preference"]
                 answer = preference_answer(preferences, context_time)
             elif intent == "locate" and isinstance(request.get("object_id"), str) and request["object_id"].strip():
+                instance_id = request.get("instance_id")
+                if instance_id is not None:
+                    instance_id = positive_int(instance_id, "instance_id")
                 events = [json.loads(row["payload"]) for row in rows if row["kind"] == "event"]
-                answer = self._locate(scope, request["object_id"], cutoff, bounds, events)
+                answer = self._locate(scope, request["object_id"], cutoff, bounds, events, instance_id=instance_id)
             else:
                 prompt = "请明确要查找的物品实例" if intent == "locate" else "请明确查询意图"
                 answer = result("clarify", unknowns=[prompt])
-            answer["memory_revision"] = fingerprint([forgotten_count, [row["digest"] for row in rows]])
+            clear_epoch = self._get_clear_epoch(scope)
+            revision_input = [forgotten_count, [row["digest"] for row in rows]]
+            if clear_epoch > 0:
+                revision_input.append(clear_epoch)
+            answer["memory_revision"] = fingerprint(revision_input)
             return answer
 
-    def _locate(self, scope, object_id, cutoff, bounds, events):
+    def _locate(self, scope, object_id, cutoff, bounds, events, *, instance_id=None):
         effective, retracted = effective_events(events)
         scoped_visuals = [
             event for event in effective if event["source_type"] == "visual" and in_range(event, bounds)
@@ -263,12 +365,14 @@ class MemoryEngine:
         outages = (
             event for event in effective
             if event["source_type"] == "system" and event["object_id"] in (None, object_id)
+            and (instance_id is None or event.get("instance_id") in (None, instance_id))
             and in_range(event, bounds)
         )
         outage = max(outages, key=event_order, default=None)
         if outage is not None and any(
             event["occurred_at"] is not None
             and (outage["object_id"] is None or event["object_id"] == object_id)
+            and (instance_id is None or event_instance_id(event) == instance_id)
             and event_order(event) > event_order(outage) for event in scoped_visuals
         ):
             outage = None
@@ -278,47 +382,139 @@ class MemoryEngine:
                 AND object_id = ? AND recorded_at > ? LIMIT 1""",
             (*scope, object_id, cutoff),
         ).fetchone()
+        source_events = {event["event_id"]: event for event in events}
         if bounds is None and future_object_events is None:
-            state = self._load_projection(scope, object_id)
+            instances = self._load_instances_projection(scope, object_id)
         else:
-            state = object_state(
+            instances = _instance_states(
                 [event for event in effective if event["object_id"] == object_id and in_range(event, bounds)],
                 [event for event in retracted if event["object_id"] == object_id and in_range(event, bounds)],
             )
-        return location_answer(
-            object_id, state, outage, source_events={event["event_id"]: event for event in events},
-            forgotten=self._is_forgotten(scope, "object", object_id),
-            any_visual=bool(scoped_visuals), ranged=bounds is not None,
-        )
+
+        if instance_id is not None:
+            state = instances.get(instance_id, object_state([], []))
+            forgotten = (
+                self._is_forgotten(scope, "object", object_id)
+                or self._is_forgotten(scope, "instance", [object_id, instance_id])
+            )
+            return location_answer(
+                object_id, state, outage, source_events=source_events,
+                forgotten=forgotten, any_visual=bool(scoped_visuals), ranged=bounds is not None,
+            )
+
+        if not instances or list(instances.keys()) == [1]:
+            state = instances.get(1, object_state([], []))
+            forgotten = (
+                self._is_forgotten(scope, "object", object_id)
+                or (not instances and self._is_forgotten(scope, "instance", [object_id, 1]))
+            )
+            return location_answer(
+                object_id, state, outage, source_events=source_events,
+                forgotten=forgotten, any_visual=bool(scoped_visuals), ranged=bounds is not None,
+            )
+
+        if outage is not None:
+            return location_answer(
+                object_id, object_state([], []), outage, source_events=source_events,
+                forgotten=False, any_visual=bool(scoped_visuals), ranged=bounds is not None,
+            )
+
+        answers = []
+        claims = []
+        unknowns = []
+        seen_unknowns = set()
+        any_unseparated = False
+        for inst_id in sorted(instances.keys()):
+            inst_state = instances[inst_id]
+            if inst_state["visibility"] == "unseparated":
+                any_unseparated = True
+            inst_forgotten = (
+                self._is_forgotten(scope, "object", object_id)
+                or self._is_forgotten(scope, "instance", [object_id, inst_id])
+            )
+            inst_answer = location_answer(
+                object_id, inst_state, outage, source_events=source_events,
+                forgotten=inst_forgotten, any_visual=bool(scoped_visuals), ranged=bounds is not None,
+            )
+            answers.append(inst_answer)
+            claims.extend(inst_answer["claims"])
+            for item in inst_answer["unknowns"]:
+                if item not in seen_unknowns:
+                    seen_unknowns.add(item)
+                    unknowns.append(item)
+
+        if all(ans["answer_status"] == "supported" for ans in answers) and not unknowns and not any_unseparated:
+            status = "supported"
+        elif all(ans["answer_status"] == "unknown" for ans in answers) and not claims:
+            status = "unknown"
+        else:
+            status = "partial"
+        return result(status, claims, unknowns)
 
     def forget(self, scope, selector):
         """Deletion applies even to historical snapshots (A0 §5)."""
         scope = scope_key(scope)
         selector = mapping(selector, "selector")
-        if selector.keys() != {"object_id"}:
+        if "object_id" not in selector or selector.keys() - {"object_id", "instance_id"}:
             raise ValidationError("forget expects an object_id selector")
         object_id = string(selector["object_id"], "object_id")
+        instance_id = selector.get("instance_id")
+        if instance_id is not None:
+            instance_id = positive_int(instance_id, "instance_id")
         with self._transaction(write=True):
             events = self._object_events(scope, object_id)
-            if events:
-                tombstones = [("object", fingerprint(object_id))]
-                tombstones.extend(("event", fingerprint(event["event_id"])) for event in events)
+            if instance_id is None:
+                if events:
+                    tombstones = [("object", fingerprint(object_id))]
+                    tombstones.extend(("event", fingerprint(event["event_id"])) for event in events)
+                    self._db.executemany(
+                        "INSERT OR IGNORE INTO forgotten VALUES (?, ?, ?, ?)",
+                        [(*scope, namespace, digest) for namespace, digest in tombstones],
+                    )
+                    self._db.execute(
+                        f"DELETE FROM records WHERE {SCOPE_SQL} AND kind = 'event' AND object_id = ?",
+                        (*scope, object_id),
+                    )
+                    self._save_projection(scope, object_id, [])
+                return {"deleted_count": len(events)}
+
+            to_delete_ids = {event["event_id"] for event in events if event_instance_id(event) == instance_id}
+            changed = True
+            while changed:
+                changed = False
+                for event in events:
+                    if event["event_id"] not in to_delete_ids and event.get("supersedes") in to_delete_ids:
+                        to_delete_ids.add(event["event_id"])
+                        changed = True
+            to_delete = [event for event in events if event["event_id"] in to_delete_ids]
+            if to_delete:
+                tombstones = [("instance", fingerprint([object_id, instance_id]))]
+                tombstones.extend(("event", fingerprint(event["event_id"])) for event in to_delete)
                 self._db.executemany(
                     "INSERT OR IGNORE INTO forgotten VALUES (?, ?, ?, ?)",
                     [(*scope, namespace, digest) for namespace, digest in tombstones],
                 )
-                self._db.execute(
-                    f"DELETE FROM records WHERE {SCOPE_SQL} AND kind = 'event' AND object_id = ?",
-                    (*scope, object_id),
+                self._db.executemany(
+                    f"DELETE FROM records WHERE {SCOPE_SQL} AND kind = 'event' AND record_id = ?",
+                    [(*scope, event["event_id"]) for event in to_delete],
                 )
-                self._save_projection(scope, object_id, [])
-            return {"deleted_count": len(events)}
+                remaining = [event for event in events if event["event_id"] not in to_delete_ids]
+                self._save_projection(scope, object_id, remaining)
+            return {"deleted_count": len(to_delete)}
 
-    def get_state(self, scope, object_id):
+    def get_state(self, scope, object_id, *, instance_id=None):
+        scope = scope_key(scope)
+        object_id = string(object_id, "object_id")
+        if instance_id is not None:
+            instance_id = positive_int(instance_id, "instance_id")
+        with self._transaction():
+            return self._load_projection(scope, object_id, instance_id=instance_id)
+
+    def get_instances_state(self, scope, object_id):
         scope = scope_key(scope)
         object_id = string(object_id, "object_id")
         with self._transaction():
-            return self._load_projection(scope, object_id)
+            return self._load_instances_projection(scope, object_id)
 
     def audit_log(self, scope, *, object_id=None, knowledge_as_of=None):
         """Include inactive originals in occurrence order."""
