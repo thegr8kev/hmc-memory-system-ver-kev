@@ -6,6 +6,10 @@ from itertools import groupby
 from .records import household_time
 
 
+def event_instance_id(event):
+    return event["instance_id"] if event.get("instance_id") is not None else 1
+
+
 def event_order(event):
     return (event["occurred_at"] or event["recorded_at"], event["event_id"])
 
@@ -41,6 +45,8 @@ def effective_events(events):
                 "event_type": "reported",
                 "location_id": correction["location_id"] or event["location_id"],
             }
+            if "instance_id" not in replacement and "instance_id" in event:
+                replacement["instance_id"] = event["instance_id"]
             if correction["location_id"] is None and event["location_id"] is not None:
                 replacement["location_source_event_id"] = event["event_id"]
             effective.append(replacement)
@@ -66,6 +72,7 @@ def object_state(events, retracted):
         "placed": "visible",
         "removed": "removed",
         "occluded": "occluded",
+        "unseparated": "unseparated",
     }[visibility_event["event_type"] if visibility_event is not None else None]
     observations = [event for event in visual if event["event_type"] in {"first_seen", "placed"}]
     last_visual = observations[-1] if observations else None
@@ -112,13 +119,16 @@ def result(status, claims=(), unknowns=()):
 
 def event_claim(event):
     occurred = event["occurred_at"]
-    return {
+    claim = {
         "source_event_ids": [event["event_id"]],
         "object_id": event["object_id"],
         "location_id": event["location_id"],
         "event_type": event["event_type"],
         "occurred_at": household_time(occurred).isoformat() if occurred is not None else None,
     }
+    if event.get("instance_id") is not None:
+        claim["instance_id"] = event["instance_id"]
+    return claim
 
 
 def display_time(value):
@@ -159,6 +169,14 @@ def location_answer(object_id, state, outage, *, source_events, forgotten, any_v
         else:
             when = display_time(occurred)
             unknowns.append(f"{when} {action}后当前位置未知")
+        claims.append(event_claim(visibility_event))
+    elif state["visibility"] == "unseparated":
+        occurred = visibility_event["occurred_at"]
+        if occurred is None:
+            unknowns.append("同类物品尚未分开识别，当前位置未知")
+        else:
+            when = display_time(occurred)
+            unknowns.append(f"{when} 同类物品尚未分开识别，当前位置未知")
         claims.append(event_claim(visibility_event))
 
     if report is not None:

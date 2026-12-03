@@ -60,3 +60,11 @@
 ## 6 A1 引擎不变量（同 v0.1 §6）
 
 幂等/冲突/来源分列/纠错/撤回/遮挡/未见 vs 无记录 vs 服务不可用/重开恢复/删除不回流/无未来泄漏。
+
+## 7 v0.2.1 向后兼容多实例与清库代次扩展
+
+为支持多同类物品追踪、同类未分开视觉状态以及按户清库防旧批回流，引擎在保持 v0.2 既有单实例事件与 40 道评测题输出、`memory_revision` 逐字节兼容的前提下，新增以下扩展：
+
+- **多实例 `instance_id`**：事件可选携带正整数 `instance_id`（`>= 1`，拒绝布尔值和非正整数）。未提供或为 `null` 时不写入归一化载荷，投影内部归入逻辑实例 `1`，且 `event_claim` 仅在源事件显式携带 `instance_id` 时输出该字段。`query(intent="locate")` 支持可选 `instance_id` 过滤；未指定 `instance_id` 且存在多个实例时按 `instance_id` 升序合并各实例 `claims` 与去重 `unknowns`，仅当全部实例为 `supported` 且无 `unknowns`/未发生 `unseparated` 时返回 `supported`，否则降级为 `partial`（全无记录为 `unknown`，设备断流优先 `unavailable`）。`forget(scope, {"object_id": ..., "instance_id": k})` 仅删除实例 `k` 并记录实例与事件墓碑，不影响其他实例。
+- **未分开状态 `unseparated`**：`event_type` 新增 `unseparated`（仅允许 `source_type="visual"`，`object_id` 必填，`location_id` 可空）。进入 `unseparated` 后实例可见性为 `"unseparated"`，绝不判为 `supported`，保留先前已知 `last_visual` claim 并附带该 `unseparated` claim 与不确定性说明，返回 `partial`；后续收到分开后的 `placed`/`first_seen` 事件可恢复 `supported`。
+- **清库代次守卫（G-08）**：每个 `scope` 维护单调递增的 `clear_epoch`（默认 `0`）。`clear_scope(scope)` 在写事务中清空该 `scope` 的 `records` 与 `projections` 并将 `clear_epoch` 自增 `1`，同时在 `clear_epoch > 0` 时将其纳入 `memory_revision` 计算。`ingest(scope, event, *, expected_epoch=None)` 在提供 `expected_epoch` 且与当前 `clear_epoch` 不一致时抛出 `StaleBatchError`（`ConflictError` 子类），防止清库前的异步旧批次结果回流。
